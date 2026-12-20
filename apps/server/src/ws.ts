@@ -15,6 +15,7 @@ import {
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
@@ -2293,6 +2294,11 @@ export const layerServerConfigWsRpc = (options: {
                 : { ...provider, mcpStartupFailures };
             });
 
+      // Optional so embedders and tests without Atlas Tools still serve a config (with none).
+      const atlasToolCatalog = Option.match(yield* Effect.serviceOption(AtlasTools.AtlasTools), {
+        onNone: () => [],
+        onSome: (tools) => tools.catalog,
+      });
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (loadOptions: {
         readonly usageLimitsCommand: boolean;
         readonly workspaceSnapshotsOnDemand: boolean;
@@ -2436,6 +2442,7 @@ export const layerServerConfigWsRpc = (options: {
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
           },
+          atlasTools: atlasToolCatalog,
           ...Option.match(scratchWorkspaceRoot, {
             onNone: () => ({}),
             onSome: (root) => ({ scratchWorkspaceRoot: root }),

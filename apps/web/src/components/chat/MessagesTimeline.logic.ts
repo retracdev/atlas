@@ -59,6 +59,7 @@ import {
   workEntryIndicatesToolSuccess,
   workEntryIndicatesToolNeutralStatus,
   workLogEntryIsToolLike,
+  type AtlasToolActivityStatus,
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
@@ -105,6 +106,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (
     entry.kind === "html-render" ||
     entry.kind === "home-widget" ||
+    entry.kind === "atlas-tool" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -758,6 +760,16 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       widgetId: string;
+    }
+  | {
+      kind: "atlas-tool";
+      id: string;
+      createdAt: string;
+      toolId: string;
+      actionId: string;
+      status: AtlasToolActivityStatus;
+      input: unknown;
+      output: unknown;
     }
   | {
       kind: "mcp-app";
@@ -2719,6 +2731,21 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "atlas-tool") {
+      nextRows.push({
+        kind: "atlas-tool",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        toolId: timelineEntry.toolId,
+        actionId: timelineEntry.actionId,
+        status: timelineEntry.status,
+        input: timelineEntry.input,
+        output: timelineEntry.output,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "home-widget") {
       nextRows.push({
         kind: "home-widget",
@@ -3406,6 +3433,18 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "home-widget": {
       const bw = b as typeof a;
       return a.createdAt === bw.createdAt && a.widgetId === bw.widgetId;
+    }
+
+    case "atlas-tool": {
+      const bt = b as typeof a;
+      return (
+        a.createdAt === bt.createdAt &&
+        a.toolId === bt.toolId &&
+        a.actionId === bt.actionId &&
+        a.status === bt.status &&
+        a.input === bt.input &&
+        a.output === bt.output
+      );
     }
 
     case "mcp-app": {

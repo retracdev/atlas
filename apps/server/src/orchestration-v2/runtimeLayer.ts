@@ -4,6 +4,7 @@ import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
 import * as AtlasConfig from "../atlas/AtlasConfig.ts";
+import * as AtlasTools from "../atlas/tools/AtlasTools.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -186,6 +187,7 @@ const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pip
   Layer.provide(
     Layer.mergeAll(
       AtlasConfig.layer,
+      AtlasTools.layerWithConfig,
       DelegateLaunches.layer,
       BackgroundCompactionService.layer,
       layerContextHandoffServiceProvided,

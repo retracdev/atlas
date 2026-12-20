@@ -1,3 +1,4 @@
+import { parseAtlasToolMcpName } from "@t3tools/contracts";
 import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -149,9 +150,11 @@ export const make = (
       }
       return found.map(({ name, description }) => ({ name, description }));
     }),
+    // Atlas Tools are Atlas's own abilities: listed directly, never left for a search to find.
     isListed: (providerSessionId, tool, mode = "deferred") =>
-      mode === "deferred-proxy"
+      parseAtlasToolMcpName(tool) !== null ||
+      (mode === "deferred-proxy"
         ? PROXY_DIRECT_TOOLS.has(tool)
-        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true,
+        : DIRECT_TOOLS.has(tool) || loaded.get(providerSessionId)?.has(tool) === true),
   });
 };

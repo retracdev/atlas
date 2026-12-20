@@ -1,3 +1,5 @@
+import * as Schema from "effect/Schema";
+
 import { ThreadId } from "./baseSchemas.ts";
 
 /**
@@ -10,3 +12,46 @@ export const isAtlasThreadId = (threadId: string): boolean => threadId === ATLAS
 
 /** Title of the project that holds the conversation; never shown as a project in Atlas. */
 export const ATLAS_PROJECT_TITLE = "Atlas";
+
+/** A tool id is its folder name under `/tools`: one lowercase word, so tool names parse back. */
+export const ATLAS_TOOL_ID_PATTERN = /^[a-z][a-z0-9]{0,23}$/;
+export const ATLAS_TOOL_ACTION_ID_PATTERN = /^[a-z][a-z0-9_]{0,31}$/;
+
+/** The MCP tool name of an Atlas Tool action, such as `atlas_memory_save`. */
+export const atlasToolMcpName = (toolId: string, actionId: string): string =>
+  `atlas_${toolId}_${actionId}`;
+
+/** The tool and action of an Atlas Tool MCP name, without any provider's server prefix. */
+export const parseAtlasToolMcpName = (
+  name: string,
+): { readonly toolId: string; readonly actionId: string } | null => {
+  const match = /^atlas_([a-z][a-z0-9]{0,23})_([a-z][a-z0-9_]{0,31})$/.exec(name);
+  return match === null ? null : { toolId: match[1]!, actionId: match[2]! };
+};
+
+export const AtlasToolAccess = Schema.Literals(["read", "write", "destructive", "external"]);
+export type AtlasToolAccess = typeof AtlasToolAccess.Type;
+
+export const AtlasToolActionSummary = Schema.Struct({
+  id: Schema.String,
+  displayName: Schema.String,
+  access: AtlasToolAccess,
+  requiresConfirmation: Schema.Boolean,
+});
+export type AtlasToolActionSummary = typeof AtlasToolActionSummary.Type;
+
+/** What clients know about an Atlas Tool: enough to show its activity, never its configuration. */
+export const AtlasToolSummary = Schema.Struct({
+  id: Schema.String,
+  displayName: Schema.String,
+  description: Schema.String,
+  /** Server path of the tool's icon, with a content hash so it can be cached. */
+  iconPath: Schema.String,
+  /** False when required configuration is missing; its actions are then not offered. */
+  available: Schema.Boolean,
+  actions: Schema.Array(AtlasToolActionSummary),
+});
+export type AtlasToolSummary = typeof AtlasToolSummary.Type;
+
+/** Icons are served from here, unauthenticated: they come from the repository, like the app. */
+export const ATLAS_TOOL_ICON_ROUTE_PREFIX = "/api/atlas/tools";

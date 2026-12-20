@@ -602,8 +602,16 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/server/src/mcp/McpHttpServer.ts"],
+        // Atlas Tools are discovered at runtime, so no static toolkit can declare them;
+        // AtlasToolsMcp checks its callers itself.
+        files: ["apps/server/src/mcp/McpHttpServer.ts", "apps/server/src/mcp/AtlasToolsMcp.ts"],
         rules: { "t3code/no-raw-mcp-registration": "off" },
+      },
+      {
+        // Atlas Tools are plain Promise code: the server injects Effect's Schema, and a tool
+        // importing Effect at runtime would load a second copy beside the server's bundle.
+        files: ["tools/**"],
+        rules: Object.fromEntries(Object.keys(EFFECT_RULES).map((rule) => [rule, "off" as const])),
       },
       {
         // The client RPC, the layer that builds it, and the tests that stand in for a person.

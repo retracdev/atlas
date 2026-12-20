@@ -1287,6 +1287,38 @@ describe("HTML renders in the timeline", () => {
     expect(turn(send("running")).some((entry) => entry.kind === "sent-message")).toBe(false);
   });
 
+  it("shows each Atlas Tool call in place through the turn fold, with its real outcome", () => {
+    const call = (
+      status: OrchestrationV2TurnItem["status"],
+      output?: unknown,
+    ): OrchestrationV2TurnItem => ({
+      ...base("render", 2),
+      status,
+      type: "dynamic_tool",
+      toolName: "mcp__t3-code__atlas_memory_save",
+      input: { title: "Coffee", content: "Oat flat white" },
+      ...(output === undefined ? {} : { output }),
+    });
+    const entries = turn(call("running"));
+    expect(entries.find((entry) => entry.kind === "atlas-tool")).toMatchObject({
+      id: "render",
+      runId,
+      toolId: "memory",
+      actionId: "save",
+      status: "running",
+    });
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "atlas-tool", "message"]);
+    const statusOf = (item: OrchestrationV2TurnItem) =>
+      turn(item).find((entry) => entry.kind === "atlas-tool")?.status;
+    expect(statusOf(call("completed", { content: [{ type: "text", text: "{}" }] }))).toBe(
+      "completed",
+    );
+    expect(
+      statusOf(call("completed", { isError: true, content: [{ type: "text", text: "failed" }] })),
+    ).toBe("failed");
+    expect(statusOf(call("interrupted"))).toBe("cancelled");
+  });
+
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",

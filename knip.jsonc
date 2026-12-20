@@ -20,6 +20,10 @@
       "vite": { "entry": [".github/**/*.test.cjs"] },
       "vitest": { "entry": [".github/**/*.test.cjs"] },
     },
+    "tools": {
+      // Atlas imports each tool's tool.ts by path at startup.
+      "entry": ["*/tool.ts"],
+    },
     "evals": {
       // The grader loads these answers by path, as the server loads a definitions file.
       "entry": ["workflow-authoring/fixtures/*.ts"],

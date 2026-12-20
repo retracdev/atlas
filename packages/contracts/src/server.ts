@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
+import { AtlasToolSummary } from "./atlas.ts";
 import {
   type EnvironmentMachineKind,
   ExecutionEnvironmentDescriptor,
@@ -1158,6 +1159,8 @@ export const ServerConfig = Schema.Struct({
   /** Server resolves skill labels from its provider catalog when `searchThread` omits `skills`. */
   threadFindServerSkills: Schema.optionalKey(Schema.Boolean),
   featureFlags: Schema.optionalKey(ServerFeatureFlags),
+  /** Atlas Tools the server loaded from `/tools`, for showing their activity. */
+  atlasTools: Schema.optionalKey(Schema.Array(AtlasToolSummary)),
   /** Settings patches may carry `secretProviders`; older servers drop the key without an error. */
   secretProviderSettings: Schema.optionalKey(Schema.Boolean),
   /** Secret settings may point at a secret provider; older servers drop the reference. */

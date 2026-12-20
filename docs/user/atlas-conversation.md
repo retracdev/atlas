@@ -10,13 +10,28 @@ Everything you and Atlas say is saved on the server with its timestamp, along wi
 
 Atlas does not reread the whole conversation for every message. Each message you send starts a fresh session with the model you picked, which receives:
 
-- Atlas's instructions.
+- Atlas's instructions and the list of its tools.
+- A few saved memories that match your message, if any (see [Memory](#memory)).
 - The few most recent messages before yours (four by default).
 - Your new message and its attachments.
 
-Anything older is outside Atlas's view, even though it is still in your history. If you refer to something from further back, restate the details that matter. Atlas is told not to claim it remembers things it cannot see.
+Anything older is outside Atlas's immediate view, even though it is still in your history. Atlas can look it up with its History tool when you refer to something from further back, and it is told not to claim it remembers things it has not looked up.
 
 While Atlas is working on a message, its tool calls and their results stay in that session until it finishes, and a message you send to steer it joins the same session.
+
+## Tools
+
+Atlas has tools it uses on its own when they help. Each use appears in the conversation as the tool's icon and name, the action ("Memory · Save"), and whether it is running, done, failed or cancelled. Tap one to see exactly what Atlas sent and what came back.
+
+### Memory
+
+Atlas keeps long-term notes about you and your world: preferences, people, projects, decisions, routines, standing instructions. It saves things that are likely to matter later, checks its memory before answering questions that depend on it, and corrects memories when you tell it something changed. Ask it to remember something and it will; ask it to forget something and it deletes that memory (your conversation history still has the messages).
+
+Memories are plain Markdown files in `~/.atlas/atlas/tools/memory/`, one per memory, grouped by category. You can read, edit or back them up; Atlas picks up edits on its next use. Atlas avoids saving passwords and similar secrets, but do not ask it to remember them.
+
+### History
+
+Atlas can search the whole conversation and read earlier messages in full, so it can find what you discussed weeks ago even though it only sees the last few messages by default.
 
 ## Switching models
 
@@ -28,15 +43,22 @@ Atlas keeps its own files in the `atlas` folder inside the server's data directo
 
 - `config.json` holds Atlas's settings. Create it to change a default; changes apply from your next message, without a restart.
 - `workspace/` is the folder Atlas works in when it uses tools. It is not a code repository.
+- `tools/` holds each tool's data, such as Memory's files.
 
 ```json
 {
   "contextWindowMessages": 4,
-  "contextMessageMaxChars": 4000
+  "contextMessageMaxChars": 4000,
+  "toolContextMaxChars": 1500,
+  "disabledTools": []
 }
 ```
 
 - `contextWindowMessages` (0–50): how many earlier messages Atlas sees with each new one.
 - `contextMessageMaxChars` (200–100000): longer messages in that window are shortened to this many characters. Your history keeps the full text.
+- `toolContextMaxChars` (0–8000): the most text tools may add in front of each message, such as matching memories. `0` turns it off.
+- `disabledTools`: tool ids to switch off, for example `["history"]`. This one needs a server restart.
+
+Tools that connect to other services read their keys and addresses from the server's environment variables; each tool's README in [`/tools`](../../tools/README.md) lists them. Set them for the service with `systemctl --user edit atlas` and restart it.
 
 If the file can't be read or a value is out of range, Atlas uses the defaults and the server log says why.

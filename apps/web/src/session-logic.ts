@@ -9,6 +9,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
+  type OrchestrationV2TurnItemStatus,
   type RunId,
   type ToolActivitySurface,
   type ToolActivityIcon,
@@ -23,7 +24,9 @@ import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/tool
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
+import { resolveAtlasToolCall } from "@t3tools/shared/atlasToolCall";
 import {
+  compactDynamicToolOutput,
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
@@ -106,6 +109,26 @@ export type TimelineAttempt = Pick<
   "id" | "runId" | "attemptOrdinal" | "rootNodeId" | "status" | "completedAt"
 >;
 
+export type AtlasToolActivityStatus = "running" | "completed" | "failed" | "cancelled";
+
+/** An Atlas Tool reports failure as an MCP error result, so a "completed" call can still have failed. */
+function atlasToolActivityStatus(
+  status: OrchestrationV2TurnItemStatus,
+  output: unknown,
+): AtlasToolActivityStatus {
+  switch (status) {
+    case "failed":
+      return "failed";
+    case "cancelled":
+    case "interrupted":
+      return "cancelled";
+    case "completed":
+      return compactDynamicToolOutput(output)?.isError === true ? "failed" : "completed";
+    default:
+      return "running";
+  }
+}
+
 export type TimelineEntry = (
   | {
       readonly id: string;
@@ -127,6 +150,17 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "atlas-tool";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly toolId: string;
+      readonly actionId: string;
+      readonly status: AtlasToolActivityStatus;
+      readonly input: unknown;
+      readonly output: unknown;
     }
   | {
       readonly id: string;
@@ -761,6 +795,24 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         historyOrdinal: item.ordinal,
         proposedPlan,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const atlasToolCall = item.type === "dynamic_tool" ? resolveAtlasToolCall(item.toolName) : null;
+    if (item.type === "dynamic_tool" && atlasToolCall !== null) {
+      entries.push({
+        id: item.id,
+        kind: "atlas-tool",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        toolId: atlasToolCall.toolId,
+        actionId: atlasToolCall.actionId,
+        status: atlasToolActivityStatus(item.status, item.output),
+        input: item.input,
+        output: item.output,
         ...attemptMetadata,
       });
       continue;

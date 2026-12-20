@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
+import * as AtlasTools from "../atlas/tools/AtlasTools.ts";
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -196,7 +197,20 @@ const layerSecrets = Layer.mergeAll(
   T3ProjectFileLoader.layer,
 ).pipe(Layer.provideMerge(layerBase));
 
+// The budget covers T3 Code's own context; each Atlas Tool adds its own, bounded definition.
+const layerNoAtlasTools = Layer.succeed(
+  AtlasTools.AtlasTools,
+  AtlasTools.AtlasTools.of({
+    tools: [],
+    catalog: [],
+    execute: () => Effect.die("no Atlas Tools in this test"),
+    turnContext: () => Effect.succeed(""),
+    events: Stream.empty,
+  }),
+);
+
 const layerIdentityAndStores = Layer.mergeAll(
+  layerNoAtlasTools,
   ServerEnvironment.layer,
   AssetSigner.layer,
   AnalyticsService.layer,

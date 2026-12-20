@@ -1,0 +1,15 @@
+{
+  "name": "@atlas/tools",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sdk": {
+      "types": "./sdk.ts",
+      "import": "./sdk.ts"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "effect": "catalog:"
+  }
+}

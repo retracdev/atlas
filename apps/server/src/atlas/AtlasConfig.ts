@@ -22,6 +22,14 @@ export const AtlasSettings = Schema.Struct({
   contextMessageMaxChars: Schema.Int.check(
     Schema.isBetween({ minimum: 200, maximum: 100_000 }),
   ).pipe(Schema.withDecodingDefault(Effect.succeed(4_000))),
+  /** Atlas Tools to leave unloaded, by id. Read at startup. */
+  disabledTools: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([] as ReadonlyArray<string>)),
+  ),
+  /** The most characters of tool-supplied context (such as matching memories) a turn receives. */
+  toolContextMaxChars: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8_000 })).pipe(
+    Schema.withDecodingDefault(Effect.succeed(1_500)),
+  ),
 });
 export type AtlasSettings = typeof AtlasSettings.Type;
 
@@ -42,11 +50,13 @@ export class AtlasSettingsLoadError extends Schema.TaggedError<AtlasSettingsLoad
 }
 
 export interface AtlasPaths {
-  /** Atlas's own data, next to the harness's `userdata`: settings now, memory and tools later. */
+  /** Atlas's own data, next to the harness's `userdata`: settings, the workspace, tool data. */
   readonly dataDir: string;
   readonly configPath: string;
   /** The conversation's working directory. Not a Git repository. */
   readonly workspaceDir: string;
+  /** Each Atlas Tool's private data, in a folder named for the tool (Memory's files are here). */
+  readonly toolsDataDir: string;
 }
 
 export class AtlasConfig extends Context.Service<
@@ -67,6 +77,7 @@ const make = Effect.gen(function* () {
     dataDir,
     configPath: path.join(dataDir, "config.json"),
     workspaceDir: path.join(dataDir, "workspace"),
+    toolsDataDir: path.join(dataDir, "tools"),
   };
 
   const settings = Effect.gen(function* () {

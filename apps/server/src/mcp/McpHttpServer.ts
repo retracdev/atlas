@@ -79,6 +79,7 @@ import {
   parseMcpToolExposureMode,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
+import { registerAtlasTools } from "./AtlasToolsMcp.ts";
 import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
@@ -1708,6 +1709,11 @@ export const layerDeviceToolkit = Layer.mergeAll(
   layerDeviceScreenshotRegistration,
 );
 
+/** Atlas Tools from `/tools`, discovered at startup; see `AtlasToolsMcp.ts`. */
+const layerAtlasToolsRegistration = Layer.effectDiscard(
+  withToolAnalytics(withToolResultCapture(withToolSpans(withClientInput(registerAtlasTools())))),
+);
+
 /**
  * `McpServer` for in-process calls, which provide `McpInvocationContext`
  * around `callTool` as the auth middleware does for each /mcp request.
@@ -1756,6 +1762,7 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
+  layerAtlasToolsRegistration,
 );
 
 const enabledWhenFallbackClient = {

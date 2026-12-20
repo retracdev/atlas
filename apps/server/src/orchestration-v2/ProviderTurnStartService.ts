@@ -51,6 +51,7 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
 import * as AtlasConfig from "../atlas/AtlasConfig.ts";
+import * as AtlasTools from "../atlas/tools/AtlasTools.ts";
 import {
   atlasWindowRunLimit,
   renderAtlasTurnContext,
@@ -468,6 +469,7 @@ export const layer: Layer.Layer<
   ProviderTurnStartServiceV2,
   never,
   | AtlasConfig.AtlasConfig
+  | AtlasTools.AtlasTools
   | BackgroundCompactionService.BackgroundCompactions
   | DelegateLaunches.DelegateLaunches
   | EventSink.EventSinkV2
@@ -518,6 +520,7 @@ export const layer: Layer.Layer<
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const atlasConfig = yield* AtlasConfig.AtlasConfig;
+    const atlasTools = yield* AtlasTools.AtlasTools;
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -2029,6 +2032,15 @@ export const layer: Layer.Layer<
           maxCharsPerMessage: settings.contextMessageMaxChars,
           now: yield* DateTime.now,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          tools: atlasTools.tools
+            .filter((tool) => tool.available)
+            .map((tool) => ({
+              displayName: tool.definition.displayName,
+              description: tool.definition.description,
+              toolNames: tool.actions.map((action) => action.mcpName),
+            })),
+          // Cheap local lookups (such as keyword-matched memories), capped by Atlas settings.
+          toolContext: yield* atlasTools.turnContext(providerMessage.text),
         });
       }
       const turnContext = [

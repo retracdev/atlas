@@ -1,0 +1,194 @@
+/**
+ * The contract between `/tools/<id>/tool.ts` and the Atlas server (see `tools/README.md`). Tools
+ * take `Schema` from the kit, never import `effect` at runtime: the server bundles its own copy
+ * and schemas from a second copy do not work with it. Type-only imports are fine.
+ */
+import type * as EffectSchema from "effect/Schema";
+
+/**
+ * `read` changes nothing; `write` changes the tool's own data; `destructive` deletes or overwrites
+ * irreversibly; `external` acts outside Atlas (sends, buys, switches on). Sets the model's hints.
+ */
+export type AtlasToolAccess = "read" | "write" | "destructive" | "external";
+
+/**
+ * Atlas services a tool may use. The server hands a tool only the services it declares; anything
+ * else is `undefined` in its context.
+ *
+ * - `conversation:read`: search and read messages of the Atlas conversation.
+ */
+export type AtlasHostCapability = "conversation:read";
+
+/** A configuration value a tool needs, read from an environment variable of the Atlas server. */
+export interface AtlasToolConfigField {
+  /** The environment variable, for example `HOME_ASSISTANT_TOKEN`. */
+  readonly env: string;
+  readonly description: string;
+  /** A tool with a missing required value is listed as unavailable and its actions are not offered. */
+  readonly required?: boolean;
+  /** Secret values are redacted from every result and error before they leave the server. */
+  readonly secret?: boolean;
+}
+
+/** A file in a tool's own data directory. Paths are relative to that directory and use `/`. */
+export interface AtlasToolFile {
+  readonly path: string;
+  readonly size: number;
+  /** Milliseconds since the epoch. */
+  readonly modifiedAt: number;
+}
+
+/**
+ * The tool's private data directory, `<atlas data>/tools/<tool id>/`. Every path is checked to stay
+ * inside it; `..`, absolute paths, and hidden segments are refused.
+ */
+export interface AtlasToolStorage {
+  /** The file's text, or `undefined` when it does not exist. */
+  readonly read: (path: string) => Promise<string | undefined>;
+  /** Writes the whole file atomically (temporary file, then rename), creating folders as needed. */
+  readonly write: (path: string, content: string) => Promise<void>;
+  /** Removes the file. `false` when it did not exist. */
+  readonly remove: (path: string) => Promise<boolean>;
+  /** Every file under `dir` (default: the whole directory), recursively. */
+  readonly list: (dir?: string) => Promise<ReadonlyArray<AtlasToolFile>>;
+}
+
+export type AtlasConversationRole = "user" | "assistant";
+
+export interface AtlasConversationMessage {
+  readonly id: string;
+  readonly role: AtlasConversationRole;
+  /** ISO 8601. */
+  readonly createdAt: string;
+  readonly text: string;
+  /** True when `text` was cut to the requested length. */
+  readonly truncated: boolean;
+}
+
+export interface AtlasConversationSearchHit {
+  readonly id: string;
+  readonly role: AtlasConversationRole;
+  readonly createdAt: string;
+  readonly excerpt: string;
+}
+
+/** Read-only access to the Atlas conversation, for tools that declare `conversation:read`. */
+export interface AtlasConversationReader {
+  /** Newest matches first. Every word of `query` must appear in a message. */
+  readonly search: (input: {
+    readonly query: string;
+    readonly role?: AtlasConversationRole | undefined;
+    readonly after?: string | undefined;
+    readonly before?: string | undefined;
+    readonly limit: number;
+  }) => Promise<ReadonlyArray<AtlasConversationSearchHit>>;
+  /** Oldest first. */
+  readonly messages: (
+    input: (
+      | { readonly kind: "ids"; readonly ids: ReadonlyArray<string> }
+      | {
+          readonly kind: "around";
+          readonly id: string;
+          readonly before: number;
+          readonly after: number;
+        }
+      | {
+          readonly kind: "range";
+          readonly from?: string | undefined;
+          readonly to?: string | undefined;
+          readonly limit: number;
+        }
+    ) & { readonly maxCharsPerMessage: number },
+  ) => Promise<ReadonlyArray<AtlasConversationMessage>>;
+}
+
+export interface AtlasToolContext {
+  /** Aborted when the call times out or is cancelled. Pass it to `fetch` and other async work. */
+  readonly signal: AbortSignal;
+  /** Values of the tool's declared `config`, by key. Never put them in results. */
+  readonly config: Readonly<Record<string, string | undefined>>;
+  readonly storage: AtlasToolStorage;
+  /** Present only when the tool declares `conversation:read`. */
+  readonly conversation: AtlasConversationReader | undefined;
+  /** Identifies this call in logs and in `sourceMessageIds`-style references. */
+  readonly executionId: string;
+  readonly now: () => Date;
+  /** Writes to the server log under the tool's name. Never log secrets or user content. */
+  readonly log: (message: string, fields?: Readonly<Record<string, unknown>>) => void;
+}
+
+/**
+ * Throw this for a failure the model should read: bad references, a service that refused, a
+ * missing record. Atlas reports `code` and `message` to the model, which can retry when
+ * `retryable` is true. Any other thrown error is reported as an internal failure without details.
+ */
+export class AtlasToolError extends Error {
+  override readonly name = "AtlasToolError";
+  readonly code: string;
+  readonly retryable: boolean;
+
+  constructor(code: string, message: string, options?: { readonly retryable?: boolean }) {
+    super(message);
+    this.code = code;
+    this.retryable = options?.retryable ?? false;
+  }
+}
+
+export interface AtlasToolAction<
+  Input extends EffectSchema.Top = EffectSchema.Top,
+  Output extends EffectSchema.Top = EffectSchema.Top,
+> {
+  /** Shown in the conversation as `<tool> · <action>`, for example "Save". */
+  readonly displayName: string;
+  /** For the model: what the action does and when to use it. */
+  readonly description: string;
+  readonly access: AtlasToolAccess;
+  /** Ask the user before every call. Use it for consequential `external` actions. */
+  readonly requiresConfirmation?: boolean;
+  /** Overrides the tool's `timeoutMs` for this action. */
+  readonly timeoutMs?: number;
+  /** Must be a `Schema.Struct`: the model sends an object. Annotate fields with descriptions. */
+  readonly input: Input;
+  readonly output: Output;
+  readonly run: (input: Input["Type"], context: AtlasToolContext) => Promise<Output["Type"]>;
+}
+
+export interface AtlasToolDefinition {
+  /** Must equal the tool's directory name: lowercase letters and digits, starting with a letter. */
+  readonly id: string;
+  /** Shown in the conversation, for example "Memory". */
+  readonly displayName: string;
+  /** For the model and the tool list: what the tool is for, in a sentence or two. */
+  readonly description: string;
+  /** An image in the tool's directory (PNG, SVG or WebP, at most 1 MB), shown in a squircle. */
+  readonly icon: string;
+  readonly capabilities?: ReadonlyArray<AtlasHostCapability>;
+  readonly config?: Readonly<Record<string, AtlasToolConfigField>>;
+  /** Default time limit for each action, in milliseconds. Atlas uses 30 seconds without it. */
+  readonly timeoutMs?: number;
+  /** Keyed by action id: lowercase letters, digits and `_`, starting with a letter. */
+  readonly actions: Readonly<Record<string, AtlasToolAction<any, any>>>;
+  /**
+   * Optional. Called before each new Atlas turn with the user's message; return a short note to put
+   * in front of the model, or `undefined`. Atlas caps its length and time, so keep it cheap.
+   */
+  readonly turnContext?: (
+    input: { readonly userMessage: string },
+    context: AtlasToolContext,
+  ) => Promise<string | undefined>;
+}
+
+/** What the server passes to a tool's factory. */
+export interface AtlasToolKit {
+  readonly Schema: typeof EffectSchema;
+}
+
+export type AtlasToolFactory = (kit: AtlasToolKit) => AtlasToolDefinition;
+
+/** A tool module's default export. */
+export const defineAtlasTool = (factory: AtlasToolFactory): AtlasToolFactory => factory;
+
+/** Types one action so `run` sees its decoded input and must return its output. */
+export const defineAction = <Input extends EffectSchema.Top, Output extends EffectSchema.Top>(
+  action: AtlasToolAction<Input, Output>,
+): AtlasToolAction<Input, Output> => action;

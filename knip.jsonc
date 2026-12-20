@@ -25,31 +25,21 @@
       "entry": ["workflow-authoring/fixtures/*.ts"],
     },
     "scripts": {
-      // Knip loads its preprocessor through a CLI option; native verification and
-      // worktree setup (from t3.json) run directly. release-desktop.yml bundles the
-      // Windows verify script with esbuild through a path knip does not trace,
-      // electron-builder loads the macOS signer and the macOS and Linux afterPack hooks by path, and mobile-e2e.ts runs
-      // agent-device's CLI by path, and mobile-behavior.ts spawns its runner by path.
-      // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
-      // does not trace.
+      // Knip loads its preprocessor through a CLI option; worktree setup (from t3.json)
+      // runs directly.
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
         "knip-schemas.ts",
-        "linux-after-pack.ts",
-        "macos-after-pack.ts",
-        "mobile-behavior/fake-fx.ts",
-        "mobile-behavior/run.ts",
-        "mobile-native-client.ts",
         // e2e loads its config and the scenarios by path, and starts the app script.
         "e2e.config.ts",
         "prove-scenario.ts",
         "scenarios/*.ts",
         "setup-worktree.ts",
-        "sign-macos.ts",
-        "prepare-server-compile-cache.cjs",
-        "smoke-desktop-app.ts",
-        "verify-windows-desktop-artifact.ts",
+        // apps/web/vercel.ts runs this after the hosted web build.
+        "apply-web-brand-assets.ts",
+        // Run by hand against a built CLI archive.
+        "smoke-cli-archive.ts",
       ],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
@@ -73,7 +63,7 @@
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
       // Native and disk-loaded provider packages stay external to the bundle; the
-      // CLI archive and desktop sidecar stage them from this manifest.
+      // CLI archive stages them from this manifest.
       "ignoreDependencies": [
         "@effect/platform-node-shared",
         "@t3tools/web",
@@ -84,29 +74,6 @@
         // Required by name inside the cleanup tagger's inline worker.
         "onnxruntime-node",
       ],
-    },
-    "apps/desktop": {
-      // Electron loads these bundles by filename rather than importing them.
-      "entry": [
-        "gnome-extension/extension.js!",
-        "src/backend/DesktopBackendRecoveryWorker.ts!",
-        "src/electron/WindowsForegroundFocusWorker.ts!",
-        "src/snapShot/GlobalShiftShortcutWorker.ts!",
-        "src/snapShot/RegionSnapShotWorker.ts!",
-        "src/snapShot/SnapShotAccessibilityWorker.ts!",
-        "src/boot.ts!",
-        "src/compileCache.ts!",
-        "src/serverCompileCache.ts!",
-        "src/main.ts!",
-        "src/preload.ts!",
-        "src/preview-pick-preload.ts!",
-        "src/preview-pip-preload.ts!",
-        "src/mac-permission-preload.ts!",
-        "src/preview/Annotation.css!",
-      ],
-      // The injected runtime resolves Playwright by string; release tooling runs
-      // electron-builder from this workspace, outside its package scripts.
-      "ignoreDependencies": ["playwright-core", "electron-builder"],
     },
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
@@ -125,36 +92,6 @@
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
       // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
-    },
-    "apps/mobile-nitro": {
-      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-      // Nitro UI loads the bundler plugin by its path in app.json.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
-    },
-    "apps/mobile": {
-      // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
-      "entry": [
-        "index.ts!",
-        "fingerprint.config.js",
-        "plugins/*.cjs",
-        "scripts/generate-device-stream.mts",
-        "src/features/devices/device-stream.browser.ts!",
-        "src/features/browser/preview-stream.browser.ts!",
-      ],
-      // Fonts are configured as asset paths; Expo autolinks the native packages.
-      "ignoreDependencies": [
-        "@expo-google-fonts/dm-sans",
-        "@t3tools/mobile-review-diff-native",
-        "@t3tools/mobile-terminal-native",
-      ],
-    },
-    "apps/mobile/modules/t3-highlights": {
-      // Nitrogen discovers HybridObject specifications by filename.
-      "entry": ["src/*.nitro.ts!"],
-    },
-    "apps/mobile/modules/t3-source-text": {
-      // React Native codegen discovers component specifications by filename.
-      "entry": ["src/*NativeComponent.ts!"],
     },
     "infra/task-cache": {
       "ignore": ["vendor/**"],
@@ -181,8 +118,51 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    "packages/client-runtime": {
+      "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": {
+        "{src/authorization/remote.ts,src/connection/routes.ts,src/errors/translatable.ts,src/issueLinks.ts,src/issueList.ts,src/mobileTerminalInput.ts,src/mobileThreadTitle.ts,src/operations/projects.ts,src/operations/threadTitle.ts,src/platform/index.ts,src/platform/threadCacheEncoding.ts,src/pullRequestList.ts,src/pullRequestMarkdown.ts,src/pullRequestReferences.ts,src/pullRequestReviewDrafts.ts,src/relay/managedRelay.ts,src/reviewGuideTour.ts,src/sideThread.ts,src/sourceControlClients.ts,src/state/attachments.ts,src/state/checkpointDiff.ts,src/state/device.ts,src/state/gitActions.ts,src/state/homeProjectScopes.ts,src/state/outdatedServerUpdate.ts,src/state/presentation.ts,src/state/projectGrouping.ts,src/state/projects.ts,src/state/pullRequests.ts,src/state/sharedSettings.ts,src/state/shell.ts,src/state/shellPullRequests.ts,src/state/terminalOutput.ts,src/state/terminalSession.ts,src/state/threadExecution.ts,src/state/threadGroups.ts,src/state/threadListLayout.ts,src/state/threadOrder.ts,src/state/threadOrderHold.ts,src/state/threadOutbox.ts,src/state/threadProviderInstance.ts,src/state/threadRepositories.ts,src/state/threadSearch.ts,src/state/threadSelection.ts,src/state/threadState.ts,src/state/threadStatus.ts,src/state/threadSubagents.ts,src/state/threadUndo.ts,src/state/usage.ts,src/state/usageProgress.ts,src/state/vcs.ts,src/state/workspace.ts,src/textPaste.ts,src/threadGroupEditor.ts,src/threadPullRequests.ts,src/userMessage.ts,src/welcomeMotion.ts,src/work-log/presentation.ts,src/work-log/threadFeed.ts,src/workflows.ts,src/zip/zipErrorMessages.ts}": [
+          "exports",
+        ],
+      },
+    },
+    "packages/contracts": {
+      "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": {
+        "{src/chatAttachment.ts,src/editor.ts,src/ipc.ts,src/settings.ts}": ["exports"],
+      },
+    },
+    "packages/source-control-core": {
+      "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": { "src/shared/definition.ts": ["exports"] },
+    },
+    "packages/ssh": {
+      "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": { "src/tunnel.ts": ["exports"] },
+    },
+    "packages/tailscale": {
+      "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": { "src/tailscale.ts": ["exports"] },
+    },
     "packages/shared": {
       "includeEntryExports": true,
+      // Exported for the removed desktop and mobile clients; kept until Atlas decides
+      // whether to reuse or delete them.
+      "ignoreIssues": {
+        "{src/cliRelease.ts,src/codexAuthCallback.ts,src/composerContextLegacy.ts,src/composerContextReferences.ts,src/composerInlineTokens.ts,src/databaseMigrationLog.ts,src/filePreview.ts,src/formatBytes.ts,src/htmlRender.ts,src/markdownFileIcon.ts,src/markdownLinks.ts,src/markdownNativeAutolinks.ts,src/mobileTheme.ts,src/model.ts,src/projectFaviconColorScheme.ts,src/promptLinks.ts,src/promptLinksCopy.ts,src/remote.ts,src/reviewCommentFormat.ts,src/shell.ts,src/textDirection.ts,src/themePreview.ts,src/thirdPartyLicenses.ts}": [
+          "exports",
+        ],
+      },
       // The HTML render generator bundles these entries by path.
       "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
     },

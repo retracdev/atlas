@@ -37,7 +37,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 | T3 Connect relay                                                                                 | Environment link                                                         | Trusted broker for mint requests. It never sees environment session tokens. With `requireConnectDeviceApproval` on, a new device key also needs approval from someone with `access:write`.                               |
 | Machine asking to join (host request)                                                            | `t3 connect --for`, proofs signed by its environment key                 | File, poll and cancel its own request. It becomes a linked environment only after someone signed in with the addressed, verified email approves its exact key. It never receives an account credential.                  |
 | Managed policy                                                                                   | Admin-deployed file, read at startup                                     | Ceilings and locks the server enforces for every client.                                                                                                                                                                 |
-| Preview pages, HTML renders, file previews, agent output                                         | Rendered by clients                                                      | Untrusted content. It must never run script in the app's origin or reach Electron IPC or Node.                                                                                                                           |
+| Preview pages, HTML renders, file previews, agent output                                         | Rendered by clients                                                      | Untrusted content. It must never run script in the app's origin or reach Node.                                                                                                                                           |
 
 ## A real finding crosses one of these
 
@@ -65,7 +65,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
    environment; endpoint discovery, previews, or webhooks used to reach
    arbitrary hosts (SSRF).
 8. **Client-side code execution.** Untrusted content running script in the web
-   origin, the desktop renderer, or with access to preload or IPC.
+   origin.
 9. **Filesystem writes escaping workspace path rules.** Reads are separate:
    `filesystem:read` intentionally covers the whole OS account.
 
@@ -120,10 +120,6 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   the setting and the value still applies, or when the value leaks (see 6).
   Choosing a host does not make it trusted: what a configured endpoint can do
   to the server or its clients stays in scope.
-- A custom frontend explicitly selected in the native desktop menu is trusted
-  app code, including future edits, until the user clears or replaces it.
-  Loading a frontend without that choice, or accepting a different server
-  identity at a saved address without approval, crosses that boundary.
 - An attacker already running code as the same OS user. That includes one whose
   only move is to rewrite files that user owns outside a workspace: T3 Code's
   data directory, its installed helpers, the user's own config. Another OS
@@ -140,7 +136,6 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
 - Managed policy: [`apps/server/src/policy`](apps/server/src/policy)
 - T3 Connect: [`cloud/CloudLink.ts`](apps/server/src/cloud/CloudLink.ts), [`EnvironmentConnector.ts`](infra/relay/src/environments/EnvironmentConnector.ts)
-- Desktop preview isolation: [`preview/WebviewPreferences.ts`](apps/desktop/src/preview/WebviewPreferences.ts)
 
 ## How to audit and triage
 

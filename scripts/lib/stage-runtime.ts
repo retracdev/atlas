@@ -112,7 +112,7 @@ export function createStageWorkspaceConfig(input: {
 }) {
   const { platform, arch, allowBuilds, patchedDependencies, overrides } = input;
   const os = [platform === "mac" ? "darwin" : platform === "win" ? "win32" : "linux"];
-  const cpu = [arch];
+  const cpu: Array<string> = [arch];
   return {
     // Staging mutates installed packages in place; never link into a shared global virtual store.
     enableGlobalVirtualStore: false,

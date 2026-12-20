@@ -69,7 +69,7 @@ const devServerInput = {
 
 it.layer(NodeServices.layer)("dev-runner", (it) => {
   describe("createDevRunnerEnv", () => {
-    it.effect.each(["dev", "dev:web", "dev:desktop"] as const)(
+    it.effect.each(["dev", "dev:web"] as const)(
       "pins Vite to the host of the URL it announces in %s mode",
       (mode) =>
         Effect.gen(function* () {

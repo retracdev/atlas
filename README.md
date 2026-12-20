@@ -4,9 +4,11 @@
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">Atlas</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
+<p align="center">temu version of jarvis</p>
+
+- The rest of this stuff came from t3code, i'll delete it some time -
 
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·

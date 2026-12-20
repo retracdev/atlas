@@ -14,7 +14,7 @@ Exporting requires Icon Composer 2 or newer on macOS. The script selects the new
 
 ## macOS exports
 
-Icon Composer's command-line exporter does not expose the `macOS pre-Tahoe` preset. A plain command-line `macOS` export is full bleed and is not suitable for the desktop app, so the export script intentionally leaves the tracked macOS PNGs unchanged and prints a reminder after every run.
+Icon Composer's command-line exporter does not expose the `macOS pre-Tahoe` preset. A plain command-line `macOS` export is full bleed and is not suitable for a macOS app icon, so the export script intentionally leaves the tracked macOS PNGs unchanged and prints a reminder after every run.
 
 After changing an Icon Composer project, open it in Icon Composer and export the macOS PNG with exactly these settings:
 
@@ -51,17 +51,6 @@ Do not edit the generated PNG or ICO files directly.
 
 ## Android launcher artwork
 
-Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be
-used directly: their rounded-square silhouette gets framed again and the wordmark is cropped. The
-Android artwork is instead rendered from the same Icon Composer SVG sources by
-`vp run icons:export:android`:
-
-- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
-  transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
-  Android's monochrome themed icon
-- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
-
-Rerun the export after changing a layer SVG.
-
-> The Android export still expects the previous layered SVG sources and has not been moved to the new artwork yet.
+The Android launcher layers rendered for the removed mobile app are archived under
+[`native-apps/mobile/assets`](./native-apps/mobile/assets) (see [`native-apps`](./native-apps/README.md)).
+Their export script was removed with the app.

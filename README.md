@@ -8,7 +8,7 @@
 
 <p align="center">temu version of jarvis</p>
 
-↓ The rest of this stuff came from t3code, i'll delete it some time ↓
+<p alighn="center">↓ The rest of this stuff came from t3code, i'll delete it some time ↓
 
 
 <p align="center">

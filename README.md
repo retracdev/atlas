@@ -8,7 +8,8 @@
 
 <p align="center">temu version of jarvis</p>
 
-- The rest of this stuff came from t3code, i'll delete it some time -
+↓ The rest of this stuff came from t3code, i'll delete it some time ↓
+
 
 <p align="center">
   <a href="https://t3.codes/download"><strong>Download</strong></a> ·

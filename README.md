@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://t3.codes">
+  <a href="https://github.com/retracdev/atlas">
     <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="totally not the T3 Code logo" />
   </a>
 </p>

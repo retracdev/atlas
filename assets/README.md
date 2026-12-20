@@ -6,7 +6,7 @@ The three Icon Composer projects are the source of truth for full application ic
 - `nightly/app-icon.icon`
 - `prod/app-icon.icon`
 
-Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
+Each project holds a single full-bleed `artwork.png` layer (1024×1024) with the complete icon for that channel. `prod/logo.svg` is the vector version of the mark on its own.
 
 Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. The development web exports are also copied to `apps/web/public` for the browser favicon, web app manifest icons, and splash screen. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
 
@@ -63,3 +63,5 @@ Android artwork is instead rendered from the same Icon Composer SVG sources by
   artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
 
 Rerun the export after changing a layer SVG.
+
+> The Android export still expects the previous layered SVG sources and has not been moved to the new artwork yet.

@@ -71,6 +71,16 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 - **Test data:** Always copy in (never symlink) and refresh `statev2.sqlite`, not `state.sqlite`. Bring `secrets` / `settings.json` only if the flow under test needs them.
 - **Extra checkouts:** Put `git worktree add` next to this worktree, not in `/tmp`, and remove it when done.
 
+## Deploying Atlas
+
+Atlas runs on the developer's own Linux VM as a systemd user service (`atlas.service`, port 3773, data in `~/.atlas`), built from a checkout at `~/atlas`. "Deploy" means updating that VM, never standing Atlas up in WSL, a container, or a local dev server. Target details and how to get access are in the gitignored `LOCAL-AGENTS.md` at the repository root: read it before any deploy, and never commit hostnames, usernames, or credentials.
+
+- Update the VM with `cd ~/atlas && git pull && vp i && vp run --filter t3 build && systemctl --user restart atlas`. `--filter t3` builds only the web app and the server; the full `vp run build` also builds the marketing and docs sites and needs more memory than the VM has to spare.
+- Restarting interrupts running agents, so ask before restarting while the developer may be working.
+- Never run `t3 update`, `t3 up`, `t3 service install`, or the app's **Update server** against Atlas: they install upstream T3 Code from npm.
+- After a deploy, check `systemctl --user is-active atlas` and that `/` returns 200 on port 3773. Pairing links you mint for checks are real credentials: revoke the session afterwards (`t3 auth session revoke`).
+- Agent CLIs on the VM are the developer's choice; don't install any unless asked.
+
 ## Verifying
 
 - Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp run -r test`) unless asked—CI owns the full suite.

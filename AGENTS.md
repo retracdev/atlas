@@ -2,7 +2,7 @@
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves a web client.
 
-This checkout is **Atlas**, a personal-assistant fork of T3 Code that runs as a web interface plus a server on a Linux machine. The desktop (Electron) and mobile (React Native) apps were removed; T3 Code's naming, branding and most guidance below still apply until Atlas replaces them. Run instructions: [docs/user/install.md](docs/user/install.md).
+This checkout is **Atlas**, a personal-assistant fork of T3 Code that runs as a web interface plus a server on a Linux machine. Atlas has exactly one persistent conversation (no user-facing projects or threads), and each turn sends the model only Atlas's instructions and a small window of recent messages; see [18_atlas.md](docs/internals/18_atlas.md) before touching threads, turn start, or the chat UI. The desktop (Electron) and mobile (React Native) apps were removed; T3 Code's naming, branding and most guidance below still apply until Atlas replaces them. Run instructions: [docs/user/install.md](docs/user/install.md).
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
 
@@ -147,6 +147,7 @@ Read the matching doc before changing code in that area; code review enforces th
 | Writing & reviewing tests                  | [15_testing.md](docs/internals/15_testing.md)                                                            |
 | Wire budgets, server metrics & perf        | [16_performance-regressions.md](docs/internals/16_performance-regressions.md)                            |
 | Repo & package scripts                     | [17_scripts.md](docs/internals/17_scripts.md)                                                            |
+| Atlas conversation & model context         | [18_atlas.md](docs/internals/18_atlas.md)                                                                |
 
 ## Taste
 

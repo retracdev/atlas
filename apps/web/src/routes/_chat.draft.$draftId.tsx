@@ -1,4 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// _chat owns ChatView; omitting component avoids fetching an empty code-split chunk on entry.
-export const Route = createFileRoute("/_chat/draft/$draftId")({});
+// Atlas has one conversation, so every way of starting a new thread lands back on it.
+export const Route = createFileRoute("/_chat/draft/$draftId")({
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
+  },
+});

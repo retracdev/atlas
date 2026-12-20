@@ -9,6 +9,7 @@ import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
+  isAtlasThreadId,
   isThreadMoveMessage,
   type MessageId,
   type ScheduledTaskId,
@@ -411,7 +412,12 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
     ) : null;
   return (
     <>
-      {item?.type === "user_message" && item.freshContext ? <FreshSessionRow /> : null}
+      {item?.type === "user_message" &&
+      item.freshContext &&
+      // Every Atlas turn starts a fresh session, so the marker would sit on every message.
+      !(ctx.threadRef && isAtlasThreadId(ctx.threadRef.threadId)) ? (
+        <FreshSessionRow />
+      ) : null}
       {specialRow ? (
         <>
           {specialRow}

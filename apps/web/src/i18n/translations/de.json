@@ -8112,6 +8112,8 @@
   "c14ef1651db95d7f": "Thread öffnen",
   "70bdebaa3d291d3b": "Thread nicht verfügbar",
   "f3de0e2fedbaace6": "Dieser Thread konnte nicht geladen werden",
+  "9e8a465598b7285e": "Atlas ist nicht bereit",
+  "6300e3a81da9c10c": "Der Server hat die Atlas-Unterhaltung nicht erstellt. Prüfe das Serverprotokoll und starte den Server dann neu.",
   "a351ebbdcf1a3f7a": "Dieser Thread liegt in einer Umgebung, mit der diese App nicht verbunden ist.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Du:",
@@ -9238,10 +9240,6 @@
   "32f0bf2767460473": "App neu laden",
   "636ff2633ab8e813": "Mitgeliefertes Frontend verwenden",
   "e1ee7933d7e81c9e": "Fehlerbericht",
-  "dc51ec5b41e61ba0": "Start",
-  "a1c2e064ead9e88d": "Neuer Thread konnte nicht gestartet werden",
-  "c9f0735ef91f895b": "Das Projekt ist noch verfügbar. Versuche, den Entwurf erneut zu öffnen.",
-  "b3036052b23a9f21": "Der Link konnte nicht geöffnet werden",
   "967eb96bfc72256f": ["Verbinde ", ["label"], " neu, um die Anbieter einzurichten."],
   "e005ab50ede7a5e6": "Verbinde eine Umgebung, um ihre Anbieter einzurichten.",
   "a960069362011d15": [["title"], " braucht eine passende Umgebung. Wähle eine, um fortzufahren."],
@@ -13726,34 +13724,8 @@
   "2053d7c11214c657": "Hier fortfahren",
   "5765f408ae142259": "T3 Code holen",
   "d2e48075c05360e5": "Meine Auswahl merken",
-  "f3498c9e655a4498": [
-    "Der Link verlangte ",
-    ["provider"],
-    ", das hier nicht eingerichtet ist, daher wird dein Standardmodell verwendet."
-  ],
-  "b9cbbc45b37e385f": [
-    "Der Link verlangte ",
-    ["model"],
-    ", das ",
-    ["provider"],
-    " hier nicht anbietet, daher wird dessen Standardmodell verwendet."
-  ],
-  "4b20f4873b1cf837": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
-  "fb8af8e37b486a3b": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere T3 Code darauf oder klone das Repository über die Befehlspalette.",
-  "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
-  "59be9c259fa76f57": [["repository"], " wird geklont"],
-  "1fe57bd1a1dcff23": "Öffne diesen Link erneut, wenn das Klonen abgeschlossen ist.",
-  "83ab911c96bdbe78": "Link wird geöffnet...",
-  "cc5c1e55d947a0aa": "Dieser Link ist geöffnet",
-  "4f62bdd48ed8f5bd": ["Du hast ", ["repository"], " nicht"],
-  "30517cfce6e466aa": "Klone es, um hier daran zu arbeiten, oder starte ohne Projekt.",
-  "3c52020b8cfcb384": [["repository"], " klonen"],
-  "04481c193cb84b5b": [["pullRequest"], " auschecken?"],
-  "6ab05624c14e5ef9": "Dadurch wird der Code des Pull Requests in einen neuen Worktree gelegt und das Setup-Skript deines Projekts darauf ausgeführt.",
   "80f4072d6a200117": "Wird ausgecheckt...",
   "6d3317b4cf8f0db7": "Auschecken",
-  "904fe8fd1930af4f": "Erneut öffnen",
-  "7e9bfc5116140d9e": "Ohne Projekt verwenden",
   "27642c7640321f3b": "Der verlinkte Prompt konnte nicht geöffnet werden",
   "261991dd979b4b5a": "Der Prompt-Link konnte nicht kopiert werden",
   "c677c4eeee78cf78": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
@@ -13775,7 +13747,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -15355,7 +15337,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15384,10 +15373,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16087,7 +16090,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -23300,6 +23312,7 @@
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
   "f6b33f6c6ccc404d": "Auswahlaktionen",
   "a64fc1719e73c34e": "Ab hier vorlesen",
+  "0b29b78d4c047dad": "Atlas",
   "96596a9c1cf43dcc": "Vorlesen fehlgeschlagen",
   "a5f0bcfda41e0b8c": "Vorlesen fortsetzen",
   "945aec5c9eb93728": "Vorlesen pausieren",
@@ -23796,8 +23809,21 @@
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
@@ -23821,11 +23847,21 @@
     " in den Versionskontrolle-Einstellungen."
   ],
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " das Standardkonto."
   ],
   "4e1b110c75783939": "Überschreibung entfernen",

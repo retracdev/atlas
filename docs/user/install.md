@@ -28,7 +28,7 @@ vp run build
 vp env exec node apps/server/dist/bin.mjs serve --base-dir ~/.atlas --lan
 ```
 
-- `--base-dir ~/.atlas` keeps Atlas's database and settings apart from T3 Code, which uses `~/.t3` by default.
+- `--base-dir ~/.atlas` keeps Atlas's database and settings apart from T3 Code, which uses `~/.t3` by default. Your conversation lives in this folder, and Atlas's own settings and workspace in its `atlas` subfolder ([Your conversation with Atlas](./atlas-conversation.md#settings)).
 - `--lan` accepts connections from your local network and tailnet. Leave it out to accept connections from this machine only. Pairing still protects the port.
 - `--port` changes the port (default `3773`). `--host` binds one address instead.
 - Run `vp env exec node apps/server/dist/bin.mjs serve --help` for every option.

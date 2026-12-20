@@ -1,6 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, type ThreadId } from "@t3tools/contracts";
+import {
+  ATLAS_THREAD_ID,
+  ProviderInstanceId,
+  ProviderSessionId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -38,6 +43,33 @@ describe("Spec: Provider turn startup", () => {
       );
     },
   );
+
+  it.effect("gives each Atlas turn a fresh provider thread with only the recent window", () => {
+    const atlas = ATLAS_THREAD_ID;
+    const words = ["one", "two", "three", "four", "five"];
+    return story(
+      Story.when(Thread.create(atlas)),
+      words.flatMap((word) => [
+        Story.when(Thread.send(atlas, `message ${word}`)),
+        ...Story.turnStarts(
+          atlas,
+          new RegExp(`^<atlas_instructions>[\\s\\S]*User message:\\nmessage ${word}$`),
+        ),
+        Story.emit(Provider.assistantMessage(atlas, `reply ${word}`)),
+        Story.emit(Provider.turnCompleted(atlas)),
+      ]),
+      Story.when(Thread.send(atlas, "message six")),
+      // The default window is the four messages before the current one.
+      Story.turnStarts(
+        atlas,
+        /^(?![\s\S]*(?:message three|reply three))<atlas_instructions>[\s\S]*\] User:\nmessage four[\s\S]*\] Atlas:\nreply four[\s\S]*message five[\s\S]*reply five[\s\S]*User message:\nmessage six$/,
+      ),
+      Story.projection(atlas, ({ runs }) => {
+        assert.equal(runs.length, 6);
+        assert.equal(new Set(runs.map((run) => run.providerThreadId)).size, 6);
+      }),
+    );
+  });
 
   it.effect("resends a message that failed on a missing workspace once the thread moves", () =>
     Effect.gen(function* () {

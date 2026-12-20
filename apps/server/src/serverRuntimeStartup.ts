@@ -23,11 +23,14 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
+import * as AtlasConfig from "./atlas/AtlasConfig.ts";
+import { ensureAtlasConversation } from "./atlas/AtlasConversation.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
@@ -628,6 +631,23 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       ).pipe(Effect.map((targets): AutoBootstrapWelcomeTargets => targets)),
     });
     yield* Effect.logInfo("V2 orchestration recovery completed", recovery);
+    // Optional so startup tests that build their own services skip it; the server always has it.
+    const atlasConfig = yield* Effect.serviceOption(AtlasConfig.AtlasConfig);
+    if (Option.isSome(atlasConfig)) {
+      yield* runStartupPhase(
+        "atlas.conversation.ensure",
+        ensureAtlasConversation().pipe(
+          Effect.provideService(AtlasConfig.AtlasConfig, atlasConfig.value),
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          // Without it the app still opens; the next start tries again.
+          Effect.catchCause((cause) =>
+            Effect.logError("Failed to create the Atlas conversation", {
+              cause: Cause.pretty(cause),
+            }),
+          ),
+        ),
+      );
+    }
     // Runs after activation: the status check fetches every enabled project's
     // remote, and awaiting it here held command readiness for that long.
     const projectStore = yield* ProjectStore.ProjectStoreV2;

@@ -19,7 +19,12 @@ import {
   usageLimitContinuationChain,
   usageLimitRecoveryResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
-import { isListedThreadLineage, sameThreadGroup, threadIssueKeysEqual } from "@t3tools/contracts";
+import {
+  isAtlasThreadId,
+  isListedThreadLineage,
+  sameThreadGroup,
+  threadIssueKeysEqual,
+} from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import {
@@ -8905,7 +8910,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
-    const freshContext = command.freshContext === true;
+    const requestedFreshContext = command.freshContext === true;
     // A result is asked of one whole turn, so a send that declares one never joins a running turn.
     // A run that continues one cut short still owes that run's result.
     const continuedRunId =
@@ -8930,7 +8935,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const output = outputSchema === undefined ? {} : { outputSchema };
     if (
-      (freshContext || command.outputSchema !== undefined) &&
+      (requestedFreshContext || command.outputSchema !== undefined) &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
     ) {
       dispatchMode = { type: "queue_after_active" };
@@ -8969,6 +8974,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         dispatchMode = { type: "queue_after_active" };
       }
     }
+    // Atlas is one endless conversation, so each new turn starts a fresh provider session and gets
+    // only a bounded window of recent messages (added at turn start). Steering a running turn and
+    // continuing one cut short keep that turn's session, so in-flight tool work is never truncated.
+    const freshContext =
+      requestedFreshContext ||
+      (isAtlasThreadId(command.threadId) &&
+        continuedRunId === undefined &&
+        command.steerFollowUpOfRunId === undefined &&
+        command.idleCompaction === undefined &&
+        dispatchMode.type !== "steer_active" &&
+        dispatchMode.type !== "restart_active");
     if (
       command.notification !== undefined &&
       (command.createdBy !== "agent" ||
@@ -18473,6 +18489,28 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       "orchestration_v2.command_type": command.type,
       "orchestration_v2.thread_id": commandThreadId(command),
     });
+    // Atlas's single conversation must survive every client control and agent tool that could
+    // end or hide it. Settling it is a no-op so automatic settlement never retries an error.
+    if (isAtlasThreadId(commandThreadId(command))) {
+      if (
+        command.type === "thread.delete" ||
+        command.type === "thread.archive" ||
+        command.type === "thread.workspace.move"
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "The Atlas conversation cannot be deleted, archived, or moved.",
+        });
+      }
+      if (
+        command.type === "thread.settle" ||
+        command.type === "thread.auto-settle" ||
+        command.type === "thread.snooze"
+      ) {
+        return { events: [], effects: [] };
+      }
+    }
 
     const events = yield* Ref.make<Array<OrchestrationV2DomainEvent>>([]);
     const effects = yield* Ref.make<Array<PendingOrchestrationEffectV2>>([]);

@@ -6,7 +6,7 @@ import {
   type ThreadSyncError,
   visibilityParentKey,
 } from "@t3tools/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { isAtlasThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
@@ -174,6 +174,8 @@ export function ThreadRouteView({
     draftThreadExists: draftThread !== null,
     environmentUnreachable,
   });
+  // "/" opens the Atlas conversation, so sending a missing or hidden one home would loop.
+  const atlasTarget = target.kind === "server" && isAtlasThreadId(target.threadRef.threadId);
   const loadFailure = useThreadLoadFailure(
     unlistedThreadRef,
     renderState,
@@ -185,7 +187,7 @@ export function ThreadRouteView({
     if (target.kind !== "server" || !bootstrapComplete) {
       return;
     }
-    if (renderState === "missing") {
+    if (renderState === "missing" && !atlasTarget) {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
       // A navigation under way, such as archive opening the project's draft, is not replaced.
@@ -193,7 +195,7 @@ export function ThreadRouteView({
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
+  }, [atlasTarget, background, bootstrapComplete, navigate, navigating, renderState, target]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -251,11 +253,13 @@ export function ThreadRouteView({
     }
   } else if (renderState === "unreachable") {
     view = <UnreachableEnvironmentState />;
-  } else if (hiddenByTagFilter) {
+  } else if (atlasTarget && renderState === "missing") {
+    view = <AtlasConversationUnavailableState />;
+  } else if (hiddenByTagFilter && !atlasTarget) {
     redirect = <Navigate to="/" replace />;
   } else if (loadFailure !== null) {
     view = <ThreadLoadFailedState error={loadFailure} />;
-  } else if (offShellBlocked) {
+  } else if (offShellBlocked && !atlasTarget) {
     // Before the shell bootstraps, a listed visible thread can still look off-shell.
     if (bootstrapComplete && unlistedThread !== null) redirect = <Navigate to="/" replace />;
   } else if (poppedOut) {
@@ -298,6 +302,24 @@ function ThreadLoadFailedState({ error }: { error: ThreadSyncError }) {
           <T>Could not load this thread</T>
         </EmptyTitle>
         <EmptyDescription>{threadErrorText(error, messages)}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+function AtlasConversationUnavailableState() {
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Atlas is not ready</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>
+            The server has not created the Atlas conversation. Check the server log, then restart
+            the server.
+          </T>
+        </EmptyDescription>
       </EmptyHeader>
     </Empty>
   );

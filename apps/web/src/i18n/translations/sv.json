@@ -7987,6 +7987,8 @@
   "c14ef1651db95d7f": "Öppna tråd",
   "70bdebaa3d291d3b": "Tråden är inte tillgänglig",
   "f3de0e2fedbaace6": "Det gick inte att läsa in den här tråden",
+  "9e8a465598b7285e": "Atlas är inte redo",
+  "6300e3a81da9c10c": "Servern har inte skapat Atlas-konversationen. Kontrollera serverloggen och starta sedan om servern.",
   "a351ebbdcf1a3f7a": "Den här tråden finns i en miljö som den här appen inte är ansluten till.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Du:",
@@ -8343,7 +8345,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8352,7 +8358,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9100,10 +9110,6 @@
   "32f0bf2767460473": "Läs in appen igen",
   "636ff2633ab8e813": "Använd det medföljande gränssnittet",
   "e1ee7933d7e81c9e": "Felrapport",
-  "dc51ec5b41e61ba0": "Hem",
-  "a1c2e064ead9e88d": "Kunde inte starta en ny tråd",
-  "c9f0735ef91f895b": "Projektet är fortfarande tillgängligt. Försök öppna utkastet igen.",
-  "b3036052b23a9f21": "Kunde inte öppna länken",
   "967eb96bfc72256f": ["Återanslut ", ["label"], " för att konfigurera dess leverantörer."],
   "e005ab50ede7a5e6": "Anslut en miljö för att konfigurera dess leverantörer.",
   "a960069362011d15": [["title"], " kräver en miljö som stöder det. Välj en för att fortsätta."],
@@ -13513,34 +13519,8 @@
   "2053d7c11214c657": "Fortsätt här",
   "5765f408ae142259": "Skaffa T3 Code",
   "d2e48075c05360e5": "Kom ihåg mitt val",
-  "f3498c9e655a4498": [
-    "Länken bad om ",
-    ["provider"],
-    ", som inte är konfigurerad här, så din standardmodell används."
-  ],
-  "b9cbbc45b37e385f": [
-    "Länken bad om ",
-    ["model"],
-    ", som ",
-    ["provider"],
-    " inte erbjuder här, så dess standardmodell används."
-  ],
-  "4b20f4873b1cf837": "Ingen av dina datorer kan starta en tråd utan projekt just nu.",
-  "fb8af8e37b486a3b": "Den här datorn kan inte klona från en länk. Uppdatera T3 Code på den eller klona repot från kommandopaletten.",
-  "d15324f768b3e25e": "Kloningen startade, men projektet dök inte upp.",
-  "59be9c259fa76f57": ["Klonar ", ["repository"]],
-  "1fe57bd1a1dcff23": "Öppna länken igen när kloningen är klar.",
-  "83ab911c96bdbe78": "Öppnar länken...",
-  "cc5c1e55d947a0aa": "Den här länken är öppen",
-  "4f62bdd48ed8f5bd": ["Du har inte ", ["repository"]],
-  "30517cfce6e466aa": "Klona det för att arbeta med det här, eller starta utan projekt.",
-  "3c52020b8cfcb384": ["Klona ", ["repository"]],
-  "04481c193cb84b5b": ["Checka ut ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "Det här lägger pull requestens kod i en ny worktree och kör projektets konfigurationsskript på den.",
   "80f4072d6a200117": "Checkar ut...",
   "6d3317b4cf8f0db7": "Checka ut",
-  "904fe8fd1930af4f": "Öppna den igen",
-  "7e9bfc5116140d9e": "Använd utan projekt",
   "27642c7640321f3b": "Kunde inte öppna den länkade prompten",
   "261991dd979b4b5a": "Kunde inte kopiera promptlänken",
   "c677c4eeee78cf78": "Den här prompten hade dolda tecken och kan vara skadlig",
@@ -13562,7 +13542,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15221,7 +15211,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15253,10 +15250,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -15938,7 +15949,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -23061,6 +23081,7 @@
   "15dd6ee655517763": "Det gick inte att återuppta uppläsningen.",
   "f6b33f6c6ccc404d": "Åtgärder för markering",
   "a64fc1719e73c34e": "Läs upp härifrån",
+  "0b29b78d4c047dad": "Atlas",
   "96596a9c1cf43dcc": "Det gick inte att läsa upp",
   "a5f0bcfda41e0b8c": "Fortsätt läsa upp",
   "945aec5c9eb93728": "Pausa uppläsningen",
@@ -23558,8 +23579,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23583,11 +23617,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",

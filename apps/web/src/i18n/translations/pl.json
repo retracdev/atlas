@@ -8825,6 +8825,8 @@
   "c14ef1651db95d7f": "Otwórz wątek",
   "70bdebaa3d291d3b": "Wątek niedostępny",
   "f3de0e2fedbaace6": "Nie udało się wczytać tego wątku",
+  "9e8a465598b7285e": "Atlas nie jest gotowy",
+  "6300e3a81da9c10c": "Serwer nie utworzył rozmowy Atlas. Sprawdź dziennik serwera, a następnie uruchom serwer ponownie.",
   "a351ebbdcf1a3f7a": "Ten wątek znajduje się w środowisku, z którym ta aplikacja nie jest połączona.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "Ty:",
@@ -9303,7 +9305,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesty", "mr": "merge requesty", "other": "pull requesty" }
+            {
+              "cr": "change requesty",
+              "mr": "merge requesty",
+              "other": "pull requesty"
+            }
           ]
         ],
         "many": [
@@ -9312,7 +9318,11 @@
           [
             "term",
             "select",
-            { "cr": "change requestów", "mr": "merge requestów", "other": "pull requestów" }
+            {
+              "cr": "change requestów",
+              "mr": "merge requestów",
+              "other": "pull requestów"
+            }
           ]
         ],
         "one": [
@@ -9321,7 +9331,11 @@
           [
             "term",
             "select",
-            { "cr": "change request", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "change request",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -9330,7 +9344,11 @@
           [
             "term",
             "select",
-            { "cr": "change requesta", "mr": "merge requesta", "other": "pull requesta" }
+            {
+              "cr": "change requesta",
+              "mr": "merge requesta",
+              "other": "pull requesta"
+            }
           ]
         ]
       }
@@ -10120,10 +10138,6 @@
   "32f0bf2767460473": "Odśwież aplikację",
   "636ff2633ab8e813": "Użyj wbudowanego frontendu",
   "e1ee7933d7e81c9e": "Raport o błędach",
-  "dc51ec5b41e61ba0": "Strona główna",
-  "a1c2e064ead9e88d": "Nie udało się rozpocząć nowego wątku",
-  "c9f0735ef91f895b": "Projekt jest nadal dostępny. Spróbuj otworzyć szkic ponownie.",
-  "b3036052b23a9f21": "Nie udało się otworzyć linku",
   "967eb96bfc72256f": ["Połącz ponownie ", ["label"], ", aby skonfigurować jego dostawców."],
   "e005ab50ede7a5e6": "Połącz środowisko, aby skonfigurować jego dostawców.",
   "a960069362011d15": [["title"], " wymaga środowiska obsługującego. Wybierz je, aby kontynuować."],
@@ -14723,34 +14737,8 @@
   "2053d7c11214c657": "Kontynuuj tutaj",
   "5765f408ae142259": "Pobierz T3 Code",
   "d2e48075c05360e5": "Zapamiętaj mój wybór",
-  "f3498c9e655a4498": [
-    "Ten link prosi o ",
-    ["provider"],
-    ", który nie jest tutaj skonfigurowany, więc użyto Twojego domyślnego modelu."
-  ],
-  "b9cbbc45b37e385f": [
-    "Ten link prosi o ",
-    ["model"],
-    ", którego ",
-    ["provider"],
-    " tutaj nie oferuje, więc użyto jego domyślnego modelu."
-  ],
-  "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
-  "fb8af8e37b486a3b": "Ten komputer nie może klonować z linku. Zaktualizuj na nim T3 Code lub sklonuj repozytorium z palety poleceń.",
-  "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
-  "59be9c259fa76f57": ["Klonowanie ", ["repository"]],
-  "1fe57bd1a1dcff23": "Otwórz ten link ponownie po zakończeniu klonowania.",
-  "83ab911c96bdbe78": "Otwieranie linku...",
-  "cc5c1e55d947a0aa": "Ten link jest otwarty",
-  "4f62bdd48ed8f5bd": ["Nie masz repozytorium ", ["repository"]],
-  "30517cfce6e466aa": "Sklonuj je, aby nad nim pracować tutaj, lub rozpocznij bez projektu.",
-  "3c52020b8cfcb384": ["Sklonuj ", ["repository"]],
-  "04481c193cb84b5b": ["Checkout ", ["pullRequest"], "?"],
-  "6ab05624c14e5ef9": "To umieszcza kod pull requesta w nowym worktree i uruchamia na nim skrypt konfiguracyjny Twojego projektu.",
   "80f4072d6a200117": "Wykonywanie checkoutu...",
   "6d3317b4cf8f0db7": "Checkout",
-  "904fe8fd1930af4f": "Otwórz ponownie",
-  "7e9bfc5116140d9e": "Użyj bez projektu",
   "27642c7640321f3b": "Nie udało się otworzyć podlinkowanego promptu",
   "261991dd979b4b5a": "Nie udało się skopiować linku do promptu",
   "c677c4eeee78cf78": "Ten prompt zawierał ukryte znaki, może być złośliwy",
@@ -14772,7 +14760,17 @@
   "ec4bf0bce12d6b9c": "Podlinkowywanie...",
   "3e42814d5a07cf27": "Podlinkuj",
   "2fa87a620c5db1e0": "Podlinkuj pull requesta",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " chce scalić do ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " chce scalić do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Nie udało się zapisać dostępu opiekuna",
   "0132728080519974": [
     "Nie udało się skopiować linku do ",
@@ -16626,7 +16624,14 @@
   "90084d8fffa782d8": "Powiązane przez Ciebie",
   "d7ed527e069220cf": "Utworzone z tego wątku",
   "8f6d43742110dd63": "Powiązane przez agenta",
-  "a3d03da7c8b9912e": ["powiązano", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "powiązano",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Znalezione w stacku",
   "edd5611a96a67013": "Odrzucone",
   "3d6039f3e56f6448": "Oczekiwanie na stan hosta",
@@ -17405,7 +17410,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -24910,6 +24920,7 @@
   "15dd6ee655517763": "Nie udało się wznowić mowy.",
   "f6b33f6c6ccc404d": "Działania na zaznaczeniu",
   "a64fc1719e73c34e": "Czytaj od tego miejsca",
+  "0b29b78d4c047dad": "Atlas",
   "96596a9c1cf43dcc": "Nie udało się przeczytać na głos",
   "a5f0bcfda41e0b8c": "Wznów czytanie",
   "945aec5c9eb93728": "Wstrzymaj czytanie",
@@ -25430,8 +25441,21 @@
   "a0a40e4f3b7652dd": [["label"], ": wpisy"],
   "6bfbb7478e35f0f6": "słownik",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" przez ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " przez ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Nie udało się wstawić instrukcji umiejętności. Wybierz kompletny, czytelny lokalny plik umiejętności.",
   "c626556267b04869": "Nie wysłano podyktowanej wiadomości. Zabezpiecz lub usuń klucze w pierwotnej wersji roboczej i wyślij ponownie.",
@@ -25455,11 +25479,21 @@
     " w ustawieniach Kontroli wersji."
   ],
   "a21254b9f28477f8": ["Konto ", ["label"], " dla ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Domyślne (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Domyślne (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Domyślne",
   "9074ac3bf0bf490a": [
     "Ten login nie jest już zalogowany, więc ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " używa konta domyślnego."
   ],
   "4e1b110c75783939": "Usuń nadpisanie",

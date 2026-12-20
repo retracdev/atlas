@@ -195,11 +195,22 @@ export function settingsNavGroups(
   ]!;
 }
 
+// Atlas has one conversation in a workspace of its own, so it shows no pages for managing
+// projects, worktrees, thread settlement, or archived threads. The routes stay for deep links.
+const ATLAS_HIDDEN_SETTINGS_PATHS: ReadonlySet<string> = new Set([
+  "/settings/projects",
+  "/settings/worktrees",
+  "/settings/threads",
+  "/settings/archived",
+]);
+
 const navGroupsWithout = (hidden: ReadonlySet<string>) =>
   ALL_SETTINGS_NAV_GROUPS.map((group) => ({
     ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
+    paths: group.paths.filter(
+      (path) => !hidden.has(path) && !ATLAS_HIDDEN_SETTINGS_PATHS.has(path),
+    ),
+  })).filter((group) => group.paths.length > 0);
 
 /** Built once per combination, so the sidebar gets a stable list. */
 const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {

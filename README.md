@@ -10,7 +10,7 @@
 
 Atlas is a personal assistant forked from [T3 Code](https://github.com/pingdotgg/t3code). It is one server that runs continuously on a Linux machine and a web interface that works on desktop and phone browsers.
 
-Right now Atlas is T3 Code's server and web app with the desktop and mobile apps removed. The main chat, isolated background tasks, selective memory, and Atlas's own tools system are planned but not built yet. Much of the UI still says "T3 Code".
+Atlas is one continuous conversation: opening it takes you straight to that conversation, every message continues it, and the full history stays scrollable while the model only sees Atlas's instructions and the last few messages. [Your conversation with Atlas](./docs/user/atlas-conversation.md) explains how it works and how to configure it. Background tasks, memory, and Atlas's own tools are planned but not built yet. Much of the UI still says "T3 Code".
 
 ## Run it on Linux
 

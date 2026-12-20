@@ -1,4 +1,8 @@
-import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
+import {
+  WORKSPACE_MISSING_ERROR_CODE,
+  isAtlasThreadId,
+  missingWorkspaceMessage,
+} from "@t3tools/contracts";
 import {
   classifyCodexManagedError,
   isCodexRejectedAudioInput,
@@ -46,6 +50,13 @@ import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
+import * as AtlasConfig from "../atlas/AtlasConfig.ts";
+import {
+  atlasWindowRunLimit,
+  renderAtlasTurnContext,
+  selectAtlasWindow,
+} from "../atlas/atlasTurnContext.ts";
+import { ATLAS_SYSTEM_PROMPT } from "../atlas/systemPrompt.ts";
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -456,6 +467,7 @@ export class ProviderTurnStartServiceV2 extends Context.Service<
 export const layer: Layer.Layer<
   ProviderTurnStartServiceV2,
   never,
+  | AtlasConfig.AtlasConfig
   | BackgroundCompactionService.BackgroundCompactions
   | DelegateLaunches.DelegateLaunches
   | EventSink.EventSinkV2
@@ -505,6 +517,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const backgroundCompactions = yield* BackgroundCompactionService.BackgroundCompactions;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const atlasConfig = yield* AtlasConfig.AtlasConfig;
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -1985,7 +1998,41 @@ export const layer: Layer.Layer<
             pullRequests: projection.thread.pullRequests,
             compactionMessageIds: compactionMessageIds(),
           });
+      // Atlas sends the model its instructions and a bounded window of recent messages, never the
+      // whole conversation: each new Atlas turn runs in a fresh provider session (see Orchestrator).
+      let atlasContext = "";
+      if (isAtlasThreadId(projection.thread.id) && run.freshContext === true) {
+        const settings = yield* atlasConfig.settings;
+        const { runs: windowRuns } = yield* projectionStore.getThreadRecords(
+          projection.thread.id,
+          ["runs"],
+          { latestRunLimit: atlasWindowRunLimit(settings.contextWindowMessages) },
+        );
+        const windowRunIds = windowRuns
+          .filter((source) => source.ordinal < run.ordinal)
+          .map((source) => source.id);
+        const { messages: windowMessages } =
+          windowRunIds.length === 0 || settings.contextWindowMessages === 0
+            ? { messages: [] }
+            : yield* projectionStore.getThreadRecords(projection.thread.id, ["messages"], {
+                messageRunIds: windowRunIds,
+                messageRoles: ["user", "assistant"],
+              });
+        atlasContext = renderAtlasTurnContext({
+          systemPrompt: ATLAS_SYSTEM_PROMPT,
+          window: selectAtlasWindow({
+            currentRun: run,
+            runs: windowRuns,
+            messages: windowMessages,
+            windowSize: settings.contextWindowMessages,
+          }),
+          maxCharsPerMessage: settings.contextMessageMaxChars,
+          now: yield* DateTime.now,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+      }
       const turnContext = [
+        atlasContext,
         !compactionMessageIds().has(run.userMessageId) &&
         previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
           ? SERVER_FAILURE_INTERRUPT_NOTE

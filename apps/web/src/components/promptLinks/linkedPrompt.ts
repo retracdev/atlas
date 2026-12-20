@@ -13,7 +13,7 @@ import { discardComposerDraftContent } from "~/lib/discardComposerDraft";
 import { countPreparingComposerImages } from "../chat/preparingComposerImages";
 import { toastManager } from "../ui/toast";
 
-export function warnAboutHiddenCharacters(prompt: LinkedPrompt, m: M): void {
+function warnAboutHiddenCharacters(prompt: LinkedPrompt, m: M): void {
   if (prompt.hiddenCharacters === 0) return;
   toastManager.add({
     type: "warning",

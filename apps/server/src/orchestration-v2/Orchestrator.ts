@@ -1676,17 +1676,17 @@ function pendingForkTransferForThread(
   );
 }
 
-/** A fork transfer still pending when a fresh run starts would bring the parent's context back. */
-function forkTransferSupersededEvent(
+/** A transfer still pending when a fresh run starts would bring another thread's context back. */
+function contextTransferSupersededEvent(
   transfer: OrchestrationV2ContextTransfer,
-  runId: RunId,
+  runId: RunId | undefined,
   providerInstanceId: ProviderInstanceId,
   now: DateTime.Utc,
 ): Omit<OrchestrationV2DomainEvent, "id"> {
   return {
     type: "context-transfer.updated",
     threadId: transfer.targetThreadId,
-    runId,
+    ...(runId === undefined ? {} : { runId }),
     providerInstanceId,
     occurredAt: now,
     payload: {
@@ -3767,7 +3767,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...(supersededForkTransfer === undefined
             ? []
             : [
-                forkTransferSupersededEvent(
+                contextTransferSupersededEvent(
                   supersededForkTransfer,
                   queuedRun.id,
                   queuedRun.providerInstanceId,
@@ -9325,7 +9325,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? undefined
         : projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
     const queueBehindRun = activeRun ?? worktreeMissingRun ?? steerFollowUpSource;
-    const pendingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
+    // Every Atlas turn is fresh, so no turn could ever apply a merged fork. Keeping the transfer
+    // pending would refuse every later message.
+    const discardsMergeBacks = isAtlasThreadId(command.threadId) && freshContext;
+    const waitingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
+    const pendingMergeBackTransfers = discardsMergeBacks ? [] : waitingMergeBackTransfers;
+    if (discardsMergeBacks && waitingMergeBackTransfers.length > 0) {
+      const discardedAt = yield* DateTime.now;
+      for (const transfer of waitingMergeBackTransfers) {
+        yield* emit(
+          events,
+          command,
+        )(
+          contextTransferSupersededEvent(
+            transfer,
+            undefined,
+            modelSelection.instanceId,
+            discardedAt,
+          ),
+        );
+      }
+    }
     const startsOrQueuesRun =
       dispatchMode.type === "defer_start" ||
       dispatchMode.type === "start_immediately" ||
@@ -10196,7 +10216,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : undefined;
       if (supersededForkTransfer !== undefined) {
         yield* emitEvent(
-          forkTransferSupersededEvent(
+          contextTransferSupersededEvent(
             supersededForkTransfer,
             runId,
             modelSelection.instanceId,

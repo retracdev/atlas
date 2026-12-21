@@ -51,6 +51,9 @@ an existing one over.
 - Atlas reacts with the MCP tool `atlas_message_react`. The name parses like an Atlas Tool so every
   provider's prefix works, but it is part of the conversation: clients drop its tool row and it is
   not listed in `<atlas_tools>`. It targets the newest message the running turn has read.
+- Models still sometimes answer with a bare emoji. The write that completes the run makes it the
+  reaction instead, never earlier, since the turn may go on. The reply stays stored; clients and the
+  next turn's window leave it out as an echo of the reaction.
 - The user's reaction never starts a turn. A running turn gets a one-line steer that is not stored as
   a message, best effort; otherwise the next turn's window shows it.
 

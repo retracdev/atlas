@@ -6,7 +6,11 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { assistantItemText, quoteForReaction } from "../orchestration-v2/messageReactions.ts";
+import {
+  assistantItemText,
+  normalizeReactionEmoji,
+  quoteForReaction,
+} from "../orchestration-v2/messageReactions.ts";
 
 type WindowRun = Pick<OrchestrationV2Run, "id" | "ordinal" | "status" | "startedAt">;
 type WindowMessage = Pick<
@@ -61,8 +65,18 @@ export function selectAtlasWindow(input: {
     const runMessages = (messagesByRun.get(run.id) ?? []).toSorted((left, right) =>
       DateTime.Order(left.createdAt, right.createdAt),
     );
+    const reacted = new Set<string | null | undefined>(
+      input.reacted.flatMap((item) =>
+        item.runId === run.id && item.type === "user_message" ? [item.reaction] : [],
+      ),
+    );
     const reply = runMessages.findLast(
-      (message) => message.role === "assistant" && !message.streaming && message.text.trim() !== "",
+      (message) =>
+        message.role === "assistant" &&
+        !message.streaming &&
+        message.text.trim() !== "" &&
+        // The conversation shows this one only as the reaction it became.
+        !reacted.has(normalizeReactionEmoji(message.text)),
     );
     const reactionsTo = (message: WindowMessage) =>
       input.reacted.flatMap((item) => {

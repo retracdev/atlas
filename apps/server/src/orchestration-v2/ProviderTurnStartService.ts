@@ -120,6 +120,7 @@ import {
   knownProviderFailureMessage,
   makeProviderFailure,
 } from "@t3tools/provider-core/server/failure";
+import { emojiAnswerAsReaction } from "./messageReactions.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
@@ -620,6 +621,19 @@ export const layer: Layer.Layer<
               }),
               Effect.catchCause(() => Effect.undefined),
             ),
+        loadEmojiAnswerReaction: () =>
+          !isAtlasThreadId(input.threadId)
+            ? Effect.succeed(null)
+            : projectionStore
+                .getThreadRecords(input.threadId, ["turnItems"], {
+                  turnItemTypes: ["user_message", "assistant_message"],
+                  turnItemRunIds: [input.runId],
+                })
+                .pipe(
+                  Effect.map(({ turnItems }) => emojiAnswerAsReaction(turnItems)),
+                  // The emoji then stays a message, which still answers the user.
+                  Effect.catchCause(() => Effect.succeed(null)),
+                ),
       };
     };
 
@@ -3662,6 +3676,7 @@ export const layer: Layer.Layer<
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,
+        loadEmojiAnswerReaction: runControls.loadEmojiAnswerReaction,
         hasWorkspaceMoved: runControls.hasWorkspaceMoved,
         loadDroppedInlineHandoffs: () =>
           inlineDeliveryLock.withPermits(1)(

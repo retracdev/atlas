@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
+  ATLAS_THREAD_ID,
   ChatAttachmentId,
   ChatFileAttachment,
   type OrchestrationV2ThreadProjection,
@@ -705,6 +706,44 @@ describe("Regressions: Run Execution", () => {
           assert.equal(p.subagents[0]?.status, "interrupted");
           assert.isNull(p.subagents[0]?.result ?? null);
         }),
+      );
+    },
+  );
+
+  it.effect(
+    "turns an Atlas answer that is only an emoji into a reaction once the turn ends",
+    () => {
+      const atlas = ATLAS_THREAD_ID;
+      const reactions = (...expected: ReadonlyArray<string | undefined>) =>
+        Story.projection(atlas, (p) =>
+          assert.deepEqual(
+            p.turnItems.flatMap((item) => (item.type === "user_message" ? [item.reaction] : [])),
+            expected,
+          ),
+        );
+      return story(
+        Story.when(Thread.create(atlas)),
+        Story.when(Thread.send(atlas, "Cool")),
+        Story.turnStarts(atlas),
+        Story.emit(Provider.assistantMessage(atlas, "👍")),
+        // Atlas may still have more to say.
+        reactions(undefined),
+        Story.emit(Provider.turnCompleted(atlas)),
+        reactions("👍"),
+
+        Story.when(Thread.send(atlas, "Book it")),
+        // The next turn reads it as a reaction, not also as something Atlas wrote.
+        Story.turnStarts(atlas, /You reacted 👍 to this\.\)(?![^]*^👍$)/m),
+        Story.emit(Provider.assistantMessage(atlas, "👍 Sure thing, I'm on it")),
+        Story.emit(Provider.turnCompleted(atlas)),
+        reactions("👍", undefined),
+
+        Story.when(Thread.send(atlas, "Thanks")),
+        Story.turnStarts(atlas),
+        Story.emit(Provider.assistantMessage(atlas, "Booked for Thursday.")),
+        Story.emit(Provider.assistantMessage(atlas, "🎉")),
+        Story.emit(Provider.turnCompleted(atlas)),
+        reactions("👍", undefined, undefined),
       );
     },
   );

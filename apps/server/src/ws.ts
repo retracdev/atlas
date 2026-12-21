@@ -5216,6 +5216,11 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
+    // Captured here because a connection's own context lacks it, and an optional read hides that.
+    const atlasTools = Option.match(yield* Effect.serviceOption(AtlasTools.AtlasTools), {
+      onNone: () => Layer.empty,
+      onSome: (tools) => Layer.succeed(AtlasTools.AtlasTools, tools),
+    });
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
         Effect.provide(
@@ -5244,7 +5249,9 @@ export const layer = Layer.unwrap(
                   providerMaintenanceRunner,
                 ),
               ),
-              Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
+              Layer.provide(
+                Layer.merge(Layer.succeed(NpmRelease.NpmRelease, npmRelease), atlasTools),
+              ),
               Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
               // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),

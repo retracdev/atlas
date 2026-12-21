@@ -54,6 +54,20 @@ an existing one over.
 - The user's reaction never starts a turn. A running turn gets a one-line steer that is not stored as
   a message, best effort; otherwise the next turn's window shows it.
 
+## Sources
+
+The web pages behind an answer are data on the conversation, not tool activity. They have two origins
+and two homes, because the agent names them before its answer exists:
+
+- `atlas_message_sources` stores the agent's list on the user message being answered. Like the
+  reaction tool it is not an Atlas Tool: clients drop its row.
+- When a reply finishes, event ingestion stores the pages it links to, but only if the run used the
+  web, so an ordinary link in an answer is not presented as a citation.
+
+Clients join both per run, one entry per page. Neither is derived in the client: the searches that
+make a link a citation, and that supply titles and excerpts, are work items a history page may leave
+out. Replies from before this was stored have no Sources section.
+
 ## History storage
 
 Messages live in the harness's message projection with ids and timestamps, and the timeline pages
@@ -83,5 +97,11 @@ narrow: no `_` in a tool id, or names become ambiguous.
   the web timeline turns those into `atlas-tool` rows instead of keeping a second record; status
   comes from the item and the MCP result's `isError`. Icons are served by an unauthenticated,
   content-hashed route (`/api/atlas/tools/<id>/icon`) so the config payload carries only a path.
+- **Native tools.** Some abilities belong to the model's provider, such as Web. Their folder only
+  names them (`native: true`: no schemas, no `run`, never an MCP tool). Adapters turn each provider's
+  own events into provider-neutral items (`web_search`, with whether it searched or opened a page),
+  and `resolveNativeAtlasToolCall` maps those items to a tool. Keep provider knowledge in the adapter
+  and identity in the folder; a new native tool also needs an entry in `ATLAS_NATIVE_TOOL_ACTIONS`.
+  Disabling one hides its identity but cannot take the ability away from the provider.
 - **Loaded once.** Tools, their config and `disabledTools` are read at startup; changing them needs a
   restart. Settings that shape each turn (`toolContextMaxChars`) are read per turn.

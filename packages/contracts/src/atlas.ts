@@ -30,15 +30,37 @@ export const parseAtlasToolMcpName = (
 };
 
 /**
- * The agent's reaction tool. Shaped like an Atlas Tool name so every provider's prefix parses the
- * same way, but it is part of the conversation: clients show the reaction, never a tool row.
+ * Native tools: abilities the model's provider runs itself. Adapters report them as turn items and
+ * `resolveNativeAtlasToolCall` names them, so a `/tools/<id>` folder can only present these.
+ */
+export const ATLAS_NATIVE_TOOL_ACTIONS = {
+  web: ["search", "open"],
+} as const satisfies Readonly<Record<string, ReadonlyArray<string>>>;
+
+/**
+ * The agent's reaction and sources tools. Shaped like Atlas Tool names so every provider's prefix
+ * parses the same way, but they are part of the conversation: clients show the reaction and the
+ * Sources section, never a tool row.
  */
 export const ATLAS_REACT_TOOL_NAME = "atlas_message_react";
+export const ATLAS_SOURCES_TOOL_NAME = "atlas_message_sources";
 
-export const isAtlasReactToolCall = (call: {
-  readonly toolId: string;
-  readonly actionId: string;
-}): boolean => call.toolId === "message" && call.actionId === "react";
+export const isAtlasMessageToolCall = (call: { readonly toolId: string }): boolean =>
+  call.toolId === "message";
+
+export const ATLAS_SOURCES_MAX = 30;
+
+/** A web page an answer relies on. Everything but the address is shown only when known. */
+export const AtlasSource = Schema.Struct({
+  url: Schema.String.check(Schema.isMaxLength(2_048)),
+  title: Schema.optional(Schema.String),
+  /** The website's name, such as "Mashable". */
+  site: Schema.optional(Schema.String),
+  /** `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. */
+  published: Schema.optional(Schema.String),
+  excerpt: Schema.optional(Schema.String),
+});
+export type AtlasSource = typeof AtlasSource.Type;
 
 /** One emoji, as clients and agents send it. */
 export const AtlasReactionEmoji = Schema.String.check(
@@ -60,6 +82,8 @@ export type AtlasToolActionSummary = typeof AtlasToolActionSummary.Type;
 /** What clients know about an Atlas Tool: enough to show its activity, never its configuration. */
 export const AtlasToolSummary = Schema.Struct({
   id: Schema.String,
+  /** `native` tools are run by the model's provider; the rest by Atlas. */
+  kind: Schema.optionalKey(Schema.Literals(["direct", "native"])),
   displayName: Schema.String,
   description: Schema.String,
   /** Server path of the tool's icon, with a content hash so it can be cached. */

@@ -15,7 +15,7 @@ import {
   type ToolActivityIcon,
   type ToolActivitySource,
   type ThreadId,
-  isAtlasReactToolCall,
+  isAtlasMessageToolCall,
   type TurnItemId,
   type OrchestrationV2RunStatus,
 } from "@t3tools/contracts";
@@ -25,7 +25,7 @@ import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/tool
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
-import { resolveAtlasToolCall } from "@t3tools/shared/atlasToolCall";
+import { resolveAtlasToolCall, resolveNativeAtlasToolCall } from "@t3tools/shared/atlasToolCall";
 import {
   compactDynamicToolOutput,
   homeWidgetIdFromToolItem,
@@ -128,6 +128,20 @@ function atlasToolActivityStatus(
     default:
       return "running";
   }
+}
+
+/** What a tool row shows when opened. A web search has no raw call, so its query stands in. */
+function atlasToolCallDetails(item: OrchestrationV2TurnItem): {
+  readonly input?: unknown;
+  readonly output?: unknown;
+} {
+  if (item.type === "dynamic_tool") return item;
+  if (item.type !== "web_search") return {};
+  const [first, ...more] = item.patterns ?? [];
+  return {
+    input: first === undefined ? undefined : more.length === 0 ? first : item.patterns,
+    output: item.results,
+  };
 }
 
 export type TimelineEntry = (
@@ -834,10 +848,17 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
-    const atlasToolCall = item.type === "dynamic_tool" ? resolveAtlasToolCall(item.toolName) : null;
-    // The reaction itself shows on the user's message.
-    if (atlasToolCall !== null && isAtlasReactToolCall(atlasToolCall)) continue;
-    if (item.type === "dynamic_tool" && atlasToolCall !== null) {
+    // An item standing in for unloaded work stays a work entry: only those load the rest.
+    const atlasToolCall =
+      item.deferredWork !== undefined
+        ? null
+        : item.type === "dynamic_tool"
+          ? resolveAtlasToolCall(item.toolName)
+          : resolveNativeAtlasToolCall(item);
+    // The reaction shows on the user's message, and the sources under the answer.
+    if (atlasToolCall !== null && isAtlasMessageToolCall(atlasToolCall)) continue;
+    if (atlasToolCall !== null) {
+      const { input: callInput, output } = atlasToolCallDetails(item);
       entries.push({
         id: item.id,
         kind: "atlas-tool",
@@ -846,9 +867,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         runId: item.runId,
         toolId: atlasToolCall.toolId,
         actionId: atlasToolCall.actionId,
-        status: atlasToolActivityStatus(item.status, item.output),
-        input: item.input,
-        output: item.output,
+        status: atlasToolActivityStatus(item.status, output),
+        input: callInput,
+        output,
         ...attemptMetadata,
       });
       continue;

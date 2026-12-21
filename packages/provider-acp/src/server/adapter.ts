@@ -2526,6 +2526,7 @@ function buildAcpStandardToolTurnItem(input: {
           ...base,
           title: backendSearch.query === undefined ? label : `${label}: ${backendSearch.query}`,
           type: "web_search",
+          action: "search",
           ...(backendSearch.query === undefined ? {} : { patterns: [backendSearch.query] }),
           ...(backendSearch.results.length === 0 ? {} : { results: backendSearch.results }),
         };
@@ -2607,6 +2608,7 @@ function buildAcpStandardToolTurnItem(input: {
         // The search label is a file-search fallback; null lets clients say "Web search".
         title: typeof toolCall.data.title === "string" ? toolCall.data.title : null,
         type: "web_search",
+        action: "open",
         ...(path === undefined ? {} : { patterns: [path] }),
         ...(path === undefined
           ? {}

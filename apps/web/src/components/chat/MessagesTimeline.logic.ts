@@ -65,6 +65,7 @@ import {
 } from "../../session-logic";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import {
+  type AtlasSource,
   idleCompactionOf,
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
@@ -82,6 +83,7 @@ import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
+import { mergeWebSources } from "@t3tools/shared/webSources";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
@@ -709,6 +711,8 @@ type MessagesTimelineRowContent =
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
       suppressEmptyResponse?: boolean;
+      /** Web pages a finished answer relies on, from its own links and the agent's list. */
+      sources?: ReadonlyArray<AtlasSource>;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
       revertTurnCount?: number | undefined;
@@ -781,6 +785,26 @@ type MessagesTimelineRowContent =
       revision: string;
       mcpApp: McpAppReference;
     };
+
+function answerSources(lists: ReadonlyArray<ReadonlyArray<AtlasSource>> | undefined): {
+  readonly sources?: ReadonlyArray<AtlasSource>;
+} {
+  return lists === undefined ? {} : { sources: mergeWebSources(...lists) };
+}
+
+/** Each run's stored sources: the agent's list sits on the user message, linked pages on a reply. */
+function collectSourcesByRunId(
+  entries: ReadonlyArray<TimelineEntry>,
+): ReadonlyMap<RunId, ReadonlyArray<ReadonlyArray<AtlasSource>>> {
+  const byRun = new Map<RunId, Array<ReadonlyArray<AtlasSource>>>();
+  for (const entry of entries) {
+    if (entry.kind !== "message") continue;
+    const item = entry.projectedItem?.item;
+    if (item?.sources === undefined || item.runId === null) continue;
+    byRun.set(item.runId, [...(byRun.get(item.runId) ?? []), item.sources]);
+  }
+  return byRun;
+}
 
 export interface AtlasToolRowCall {
   readonly id: string;
@@ -2406,6 +2430,8 @@ export function deriveMessagesTimelineRows(
     );
   };
 
+  const sourcesByRunId = collectSourcesByRunId(input.timelineEntries);
+
   for (let index = 0; index < timelineEntries.length; index += 1) {
     const timelineEntry = timelineEntries[index];
     if (!timelineEntry) {
@@ -2885,6 +2911,9 @@ export function deriveMessagesTimelineRows(
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&
         embeddedResultRunIds.has(timelineEntry.message.runId),
+      ...(showAssistantMeta && timelineEntry.message.runId != null
+        ? answerSources(sourcesByRunId.get(timelineEntry.message.runId))
+        : {}),
       showAssistantCopyButton: showAssistantMeta,
       assistantCopyStreaming: timelineEntry.message.streaming || assistantResponseStillInProgress,
       revertTurnCount:
@@ -3535,6 +3564,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.showAssistantMeta === bm.showAssistantMeta &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
+        Equal.equals(a.sources, bm.sources) &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
         a.revertTurnCount === bm.revertTurnCount &&

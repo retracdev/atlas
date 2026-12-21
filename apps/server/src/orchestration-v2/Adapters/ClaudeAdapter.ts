@@ -8697,6 +8697,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   ? {
                       ...itemBase,
                       type: "web_search",
+                      action:
+                        input.classification.normalizedName === "webfetch" ? "open" : "search",
                       ...(webSearchPatterns.length === 0
                         ? {}
                         : { patterns: [...webSearchPatterns] }),

@@ -49,7 +49,7 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
-import { AtlasReactionEmoji } from "./atlas.ts";
+import { AtlasReactionEmoji, AtlasSource } from "./atlas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
@@ -2030,6 +2030,11 @@ const AssistantMessagePhase = Schema.Literals(["commentary", "partial_answer", "
 const OrchestrationV2TurnItemBaseFields = {
   /** One emoji from the other side: the agent's on a user message, the user's on anything else. */
   reaction: Schema.optional(AtlasReactionEmoji),
+  /**
+   * Web pages the run's answer relies on. On a user message: the ones the agent listed. On a reply:
+   * the ones it links to after searching the web. Clients show both together under the answer.
+   */
+  sources: Schema.optional(Schema.Array(AtlasSource)),
   /** Wire-only cursor for collapsed work; persisted items keep their complete history. */
   deferredWork: Schema.optionalKey(
     Schema.Struct({
@@ -2307,6 +2312,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
     Schema.Struct({
       ...base,
       type: Schema.Literal("web_search"),
+      /** Whether this looked for pages or read one. Absent on items from before it was recorded. */
+      action: Schema.optional(Schema.Literals(["search", "open"])),
       patterns: Schema.optional(Schema.Array(Schema.String)),
       results: Schema.optional(Schema.Array(OrchestrationV2WebSearchResult)),
     }),
@@ -4142,6 +4149,13 @@ const OrchestrationV2InternalCommand = Schema.Union([
     emoji: AtlasReactionEmoji,
     /** Words from the message to react to, when it is not the latest one. */
     quote: Schema.optional(Schema.String),
+  }),
+  /** Adds to the web pages the running turn's answer relies on. */
+  Schema.Struct({
+    type: Schema.Literal("user-message.add-sources"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    sources: Schema.Array(AtlasSource),
   }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({

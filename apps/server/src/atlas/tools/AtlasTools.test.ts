@@ -89,6 +89,16 @@ export default ({ Schema }) => ({
 });
 `;
 
+const NATIVE_TOOL = `
+export default () => ({
+  native: true, id: "web", displayName: "Web", description: "Search the internet.", icon: "icon.svg",
+  actions: {
+    search: { displayName: "Search", access: "read" },
+    open: { displayName: "Open", access: "read" },
+  },
+});
+`;
+
 const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>`;
 
 const configFor = (dataDir: string, settings: Partial<AtlasConfig.AtlasSettings> = {}) =>
@@ -129,6 +139,7 @@ const fixtureTools = Effect.gen(function* () {
     });
   yield* write("probe", PROBE_TOOL);
   yield* write("needy", NEEDY_TOOL);
+  yield* write("web", NATIVE_TOOL);
   yield* write("Bad_Name", PROBE_TOOL);
   yield* write("misnamed", PROBE_TOOL);
   return { toolsDir, dataDir: path.join(root, "data") };
@@ -169,7 +180,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
         [
           ["needy", false],
           ["probe", true],
+          ["web", true],
         ],
+      );
+      assert.notInclude(
+        tools.tools.map((tool) => tool.id),
+        "web",
+        "a native tool offers the model nothing to call",
       );
       const probe = tools.tools.find((tool) => tool.id === "probe")!;
       assert.include(
@@ -196,7 +213,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       });
       assert.deepStrictEqual(
         disabled.catalog.map((tool) => tool.id),
-        ["needy"],
+        ["needy", "web"],
       );
     }).pipe(Effect.scoped),
   );
@@ -309,7 +326,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const first = yield* loadTools({ dataDir });
       assert.deepStrictEqual(
         first.catalog.map((tool) => tool.id),
-        ["history", "memory"],
+        ["history", "memory", "web"],
       );
       const memory = (tools: typeof first, actionId: string, input: unknown) =>
         callTool(tools, "memory")(actionId, input);

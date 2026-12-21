@@ -1,6 +1,9 @@
 import {
   ATLAS_REACT_TOOL_NAME,
+  ATLAS_SOURCES_MAX,
+  ATLAS_SOURCES_TOOL_NAME,
   AtlasReactionEmoji,
+  AtlasSource,
   CommandId,
   isAtlasThreadId,
 } from "@t3tools/contracts";
@@ -37,6 +40,15 @@ const callDigest = (value: string) => {
 
 const decodeReactInput = Schema.decodeUnknownOption(
   Schema.Struct({ emoji: AtlasReactionEmoji, quote: Schema.optional(Schema.String) }),
+);
+
+const decodeSourcesInput = Schema.decodeUnknownOption(
+  Schema.Struct({
+    sources: Schema.Array(AtlasSource).check(
+      Schema.isMinLength(1),
+      Schema.isMaxLength(ATLAS_SOURCES_MAX),
+    ),
+  }),
 );
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -107,6 +119,85 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
             Effect.succeed(
               textResult(
                 `Could not react: ${userFacingDispatchErrorMessage(error) ?? "try again later"}`,
+                undefined,
+                true,
+              ),
+            ),
+          ),
+        );
+    }),
+  });
+
+  yield* server.addTool({
+    tool: new McpSchema.Tool({
+      name: ATLAS_SOURCES_TOOL_NAME,
+      title: "Sources",
+      description:
+        "List the web pages your answer relies on. The user sees them in a Sources section under your answer, so do not repeat them as links at its end. Call it after your research and just before you write the answer. Calling it again adds pages.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          sources: {
+            type: "array",
+            minItems: 1,
+            maxItems: ATLAS_SOURCES_MAX,
+            items: {
+              type: "object",
+              properties: {
+                url: { type: "string", description: "The page's full address." },
+                title: { type: "string", description: "The page's title." },
+                site: { type: "string", description: "The website's name, such as Mashable." },
+                published: {
+                  type: "string",
+                  description: "Publication date as YYYY-MM-DD, only if the page gives one.",
+                },
+                excerpt: {
+                  type: "string",
+                  description:
+                    "The sentence from the page that supports your answer, copied from it.",
+                },
+              },
+              required: ["url", "title"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["sources"],
+        additionalProperties: false,
+      },
+      annotations: { title: "Sources", readOnlyHint: false, destructiveHint: false },
+      _meta: { "anthropic/alwaysLoad": true },
+    }),
+    annotations,
+    handle: Effect.fnUntraced(function* (payload) {
+      const scope = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      );
+      const threadId = scope?.thread?.threadId;
+      if (threadId === undefined || !isAtlasThreadId(threadId)) {
+        return textResult("Sources only work in the Atlas conversation.", undefined, true);
+      }
+      const input = decodeSourcesInput(payload);
+      if (Option.isNone(input)) {
+        return textResult(
+          `Pass \`sources\`: 1 to ${ATLAS_SOURCES_MAX} pages, each with a url and a title.`,
+          undefined,
+          true,
+        );
+      }
+      return yield* threads
+        .dispatch({
+          type: "user-message.add-sources",
+          commandId: CommandId.make(yield* random.uuidV4()),
+          threadId,
+          sources: input.value.sources,
+        })
+        .pipe(
+          Effect.as(textResult("Listed under your answer. Now write the answer without them.")),
+          Effect.catch((error) =>
+            Effect.succeed(
+              textResult(
+                `Could not list the sources: ${userFacingDispatchErrorMessage(error) ?? "try again later"}`,
                 undefined,
                 true,
               ),

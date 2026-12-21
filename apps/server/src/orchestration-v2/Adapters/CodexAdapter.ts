@@ -99,6 +99,7 @@ import type {
   OrchestrationV2RuntimeRequest,
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
+  OrchestrationV2WebSearchResult,
   ProviderUserInputAnswers,
   ProviderApprovalDecision,
   ProviderApprovalOption,
@@ -807,6 +808,33 @@ function webSearchPatterns(item: CodexWebSearchItem): ReadonlyArray<string> {
     case "other":
       return compactStrings([item.query]);
   }
+}
+
+const decodeWebSearchResult = Schema.decodeUnknownOption(
+  Schema.Struct({
+    url: Schema.String,
+    title: Schema.optional(Schema.NullOr(Schema.String)),
+    snippet: Schema.optional(Schema.NullOr(Schema.String)),
+  }),
+);
+const WEB_SEARCH_SNIPPET_MAX_CHARS = 1_000;
+
+// Codex passes results through as opaque JSON whose shape can grow, so unknown ones are skipped.
+function webSearchResults(item: CodexWebSearchItem): Array<OrchestrationV2WebSearchResult> {
+  return (item.results ?? []).flatMap((value) => {
+    const result = Option.getOrUndefined(decodeWebSearchResult(value));
+    const url = trimText(result?.url);
+    if (result === undefined || url === undefined) return [];
+    const title = trimText(result.title);
+    const snippet = trimText(result.snippet)?.slice(0, WEB_SEARCH_SNIPPET_MAX_CHARS).toWellFormed();
+    return [
+      {
+        url,
+        ...(title === undefined ? {} : { title }),
+        ...(snippet === undefined ? {} : { snippet }),
+      },
+    ];
+  });
 }
 
 const decodeTurnApprovalPolicy = Schema.decodeUnknownEffect(
@@ -1734,6 +1762,7 @@ type CodexWebSearchItem = {
     | CodexSchema.V2ItemStartedNotification__WebSearchAction
     | CodexSchema.V2ItemCompletedNotification__WebSearchAction
     | null;
+  readonly results?: ReadonlyArray<unknown> | null;
 };
 
 export type CodexDynamicToolItem = Extract<
@@ -5232,6 +5261,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             });
             const { ordinal, startedAt } = yield* resolveItemPosition(input.context, input.item.id);
             const patterns = webSearchPatterns(input.item);
+            const results = webSearchResults(input.item);
+            const actionType = input.item.action?.type;
             const { status } = input;
             const node: OrchestrationV2ExecutionNode = {
               id: nodeId,
@@ -5266,7 +5297,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               completedAt,
               updatedAt,
               type: "web_search",
+              action: actionType === "openPage" || actionType === "findInPage" ? "open" : "search",
               ...(patterns.length === 0 ? {} : { patterns: [...patterns] }),
+              ...(results.length === 0 ? {} : { results }),
             };
             return { node, turnItem };
           },

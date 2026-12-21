@@ -26,7 +26,9 @@ export const layerIconRoute = Layer.unwrap(
               url.value.pathname.slice(ATLAS_TOOL_ICON_ROUTE_PREFIX.length),
             )?.[1]
           : undefined;
-        const tool = atlasTools.tools.find((candidate) => candidate.id === toolId);
+        const tool = [...atlasTools.tools, ...atlasTools.nativeTools].find(
+          (candidate) => candidate.id === toolId,
+        );
         if (tool === undefined) return HttpServerResponse.text("Not Found", { status: 404 });
         const etag = `"${tool.icon.hash}"`;
         const headers = {

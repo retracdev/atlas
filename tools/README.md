@@ -2,7 +2,10 @@
 
 Atlas Tools give Atlas abilities beyond conversation: remembering things, searching what was said, and later controlling the home, playing music, and more. Each tool is a folder in `/tools`. Atlas finds it at startup, checks it, and offers its actions to whichever model and provider is answering, through one implementation.
 
-Memory (`memory/`) and History (`history/`) are the built-in tools and the reference implementations. Read them alongside this guide.
+There are two kinds:
+
+- **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations.
+- **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation.
 
 ## How it works
 
@@ -105,7 +108,7 @@ export default defineAtlasTool(({ Schema }) => ({
 ```
 
 3. Add `tools/<id>/icon.png` and a short `tools/<id>/README.md`.
-4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded history, memory, weather`.
+4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded history, memory, weather, web`.
 
 No change to Atlas Core is needed: not to the server, the web app, the prompt, or a list of tools.
 
@@ -114,6 +117,32 @@ No change to Atlas Core is needed: not to the server, the web app, the prompt, o
 A tool's default export is a factory that receives `{ Schema }` from Atlas. Use that `Schema`; do not `import { Schema } from "effect"` at runtime. The built server carries its own copy of Effect, and schemas from a second copy do not work with it. `import type` from `effect` is fine, and so is importing other npm packages that do not hand schemas to Atlas.
 
 Tool code is plain Promise-based TypeScript, loaded by Node's type stripping: use erasable syntax only (no `enum`, no `namespace`, no constructor parameter properties). The server's Effect lint rules do not apply under `/tools`.
+
+## Native tools
+
+Some abilities already come with the model's provider, such as searching the web. A native tool gives one a name, an icon and a place among Atlas's tools without implementing it again:
+
+```ts
+import { defineNativeAtlasTool } from "../sdk.ts";
+
+export default defineNativeAtlasTool({
+  native: true,
+  id: "web",
+  displayName: "Web",
+  description: "Search the internet and open pages for anything current.",
+  icon: "icon.png",
+  actions: {
+    search: { displayName: "Search", access: "read" },
+    open: { displayName: "Open", access: "read" },
+  },
+});
+```
+
+It has no schemas, no `run`, no config and no data folder, and is never served as an MCP tool: the model is told to use the tools it already has. Its activity looks and behaves like any other tool's.
+
+Unlike a direct tool, a new native tool needs a change to Atlas: each provider's adapter must report the calls as a common turn item, `resolveNativeAtlasToolCall` (`packages/shared/src/atlasToolCall.ts`) must name that item's tool and action, and `ATLAS_NATIVE_TOOL_ACTIONS` (`packages/contracts/src/atlas.ts`) must list them. The folder's id and actions must match that list, or the tool is skipped.
+
+`disabledTools` hides a native tool from the model's tool list and drops its icon, but the provider keeps the ability.
 
 ## Actions and schemas
 
@@ -230,6 +259,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 
 - Memory: `memory/README.md`, `memory/tool.ts`, `memory/store.ts`
 - History: `history/README.md`, `history/tool.ts`
+- Web (native): `web/README.md`, `web/tool.ts`
 - The SDK: `sdk.ts`
 - Atlas Core: `apps/server/src/atlas/tools/` (loading, execution, storage, conversation reader) and `apps/server/src/mcp/AtlasToolsMcp.ts` (MCP serving)
 - Design constraints: `docs/internals/18_atlas.md`

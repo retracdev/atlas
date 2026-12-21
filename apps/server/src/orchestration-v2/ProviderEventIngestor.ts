@@ -1,6 +1,7 @@
 import {
   NodeId,
   CommandId,
+  isAtlasThreadId,
   isOrchestrationV2WorkActive,
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
@@ -8,6 +9,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
   type ModelSelection,
   OrchestrationV2ProviderTurn,
   ProviderInstanceId,
@@ -29,6 +31,7 @@ import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { webSourcesLinkedIn, withWebSearchDetails } from "@t3tools/shared/webSources";
 import {
   ProviderTurnAnalytics,
   type ProviderTurnAnalyticsContext,
@@ -418,6 +421,31 @@ export const layer: Layer.Layer<
     });
 
     /**
+     * The pages an Atlas reply links to, when its run used the web: other links are not citations.
+     * Stored on the reply because clients do not always load the searches behind an older one.
+     */
+    const linkedSources = Effect.fn("ProviderEventIngestor.linkedSources")(function* (
+      item: OrchestrationV2TurnItem,
+    ) {
+      if (
+        item.type !== "assistant_message" ||
+        item.status !== "completed" ||
+        item.runId === null ||
+        !isAtlasThreadId(item.threadId)
+      ) {
+        return [];
+      }
+      const linked = webSourcesLinkedIn(item.text);
+      if (linked.length === 0) return [];
+      const searches = yield* projections.getTurnItemTail(item.threadId, {
+        runIds: [item.runId],
+        types: ["web_search"],
+        limit: 100,
+      });
+      return searches.length === 0 ? [] : withWebSearchDetails(linked, searches);
+    });
+
+    /**
      * A root turn's terminal `provider_turn.updated` that repeats what its `turn.terminal`
      * already stored. Only `completedAt` may differ, since the ingestor stamped it.
      */
@@ -764,6 +792,7 @@ export const layer: Layer.Layer<
                       itemId: turnItem.id,
                     }))?.reaction
                   : undefined;
+              const sources = yield* linkedSources(turnItem);
               return [
                 yield* makeDomainEvent(input, {
                   type: "turn-item.updated",
@@ -771,6 +800,7 @@ export const layer: Layer.Layer<
                   payload: {
                     ...boundFileChangeForStorage(stripUnservedToolOutputImageBytes(turnItem)),
                     ...(reaction === undefined ? {} : { reaction }),
+                    ...(sources.length === 0 ? {} : { sources }),
                   },
                   runId: input.event.turnItem.runId,
                   nodeId: input.event.turnItem.nodeId,

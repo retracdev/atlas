@@ -178,6 +178,26 @@ export interface AtlasToolDefinition {
   ) => Promise<string | undefined>;
 }
 
+/** An action of a native tool: a name for something the provider does itself. */
+export interface AtlasNativeToolAction {
+  readonly displayName: string;
+  readonly access: AtlasToolAccess;
+}
+
+/**
+ * A tool the model's provider runs itself, such as web search. Atlas gives it a name, an icon and a
+ * place in the tool list; provider adapters report its calls as turn items, which clients show
+ * under it. It has no schemas and no `run`, and is never served as an MCP tool.
+ */
+export interface AtlasNativeToolDefinition extends Pick<
+  AtlasToolDefinition,
+  "id" | "displayName" | "description" | "icon"
+> {
+  readonly native: true;
+  /** Must be the actions Atlas recognizes for this id; see `ATLAS_NATIVE_TOOL_ACTIONS`. */
+  readonly actions: Readonly<Record<string, AtlasNativeToolAction>>;
+}
+
 /** What the server passes to a tool's factory. */
 export interface AtlasToolKit {
   readonly Schema: typeof EffectSchema;
@@ -187,6 +207,12 @@ export type AtlasToolFactory = (kit: AtlasToolKit) => AtlasToolDefinition;
 
 /** A tool module's default export. */
 export const defineAtlasTool = (factory: AtlasToolFactory): AtlasToolFactory => factory;
+
+/** A native tool module's default export. */
+export const defineNativeAtlasTool =
+  (definition: AtlasNativeToolDefinition): (() => AtlasNativeToolDefinition) =>
+  () =>
+    definition;
 
 /** Types one action so `run` sees its decoded input and must return its output. */
 export const defineAction = <Input extends EffectSchema.Top, Output extends EffectSchema.Top>(

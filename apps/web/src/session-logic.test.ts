@@ -1320,6 +1320,69 @@ describe("HTML renders in the timeline", () => {
     expect(statusOf(call("interrupted"))).toBe("cancelled");
   });
 
+  it("shows provider web calls as the Web tool and lists the answer's sources once each", () => {
+    const search = (id: string, second: number, action: "search" | "open") =>
+      visible({
+        ...base(id, second),
+        type: "web_search",
+        action,
+        patterns: ["https://example.com/a"],
+      });
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          visible({
+            ...base("ask", 1),
+            type: "user_message",
+            messageId: MessageId.make("ask"),
+            inputIntent: "turn_start",
+            text: "What changed?",
+            attachments: [],
+            createdBy: "user",
+            creationSource: "web",
+            sources: [{ url: "https://example.com/a", title: "Listed" }],
+          }),
+          search("search", 2, "search"),
+          search("open", 3, "open"),
+          visible({
+            ...base("listing", 4),
+            type: "dynamic_tool",
+            toolName: "mcp__t3-code__atlas_message_sources",
+            input: {},
+          }),
+          visible({
+            ...base("reply", 5),
+            type: "assistant_message",
+            messageId: MessageId.make("reply"),
+            text: "This did.",
+            streaming: false,
+            sources: [{ url: "https://www.example.com/a/" }, { url: "https://docs.example.org/b" }],
+          }),
+        ],
+        optimisticMessages: [],
+      }),
+      latestRun: {
+        runId,
+        status: "completed",
+        startedAt: DateTime.formatIso(at(0)),
+        completedAt: DateTime.formatIso(at(6)),
+      },
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+    expect(
+      rows.flatMap((row) =>
+        row.kind === "atlas-tool" ? [[row.toolId, row.calls.map((call) => call.actionId)]] : [],
+      ),
+    ).toEqual([["web", ["search", "open"]]]);
+    expect(rows.some((row) => row.kind === "work")).toBe(false);
+    expect(
+      rows.flatMap((row) => (row.kind === "message" ? [row.sources?.map(({ url }) => url)] : [])),
+    ).toEqual([undefined, ["https://example.com/a", "https://docs.example.org/b"]]);
+  });
+
   it("leaves out a reply that only repeats Atlas's reaction", () => {
     const shown = (text: string) =>
       withoutReactionEchoes(

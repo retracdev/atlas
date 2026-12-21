@@ -428,6 +428,7 @@ export function openCodeToolTurnItem(
       return {
         ...base,
         type: "web_search",
+        action: url === undefined ? "search" : "open",
         ...(pattern === undefined ? {} : { patterns: [pattern] }),
         ...(!output?.trim()
           ? {}

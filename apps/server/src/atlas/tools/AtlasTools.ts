@@ -2,12 +2,14 @@ import * as NodeURL from "node:url";
 
 import type {
   AtlasConversationReader,
+  AtlasNativeToolDefinition,
   AtlasToolAction,
   AtlasToolContext,
   AtlasToolDefinition,
   AtlasToolStorage,
 } from "@atlas/tools/sdk";
 import {
+  ATLAS_NATIVE_TOOL_ACTIONS,
   ATLAS_TOOL_ACTION_ID_PATTERN,
   ATLAS_TOOL_ICON_ROUTE_PREFIX,
   ATLAS_TOOL_ID_PATTERN,
@@ -87,6 +89,19 @@ export interface LoadedAtlasToolAction {
   readonly encodeOutput: (output: unknown) => Effect.Effect<unknown, Schema.SchemaError>;
 }
 
+interface AtlasToolIcon {
+  readonly mimeType: string;
+  readonly bytes: Uint8Array;
+  readonly hash: string;
+}
+
+/** A tool the model's provider runs. Atlas presents it but never executes or serves it. */
+export interface LoadedNativeAtlasTool {
+  readonly id: string;
+  readonly definition: AtlasNativeToolDefinition;
+  readonly icon: AtlasToolIcon;
+}
+
 export interface LoadedAtlasTool {
   readonly id: string;
   readonly definition: AtlasToolDefinition;
@@ -94,11 +109,7 @@ export interface LoadedAtlasTool {
   readonly available: boolean;
   /** Environment variable names, never values. */
   readonly missingConfig: ReadonlyArray<string>;
-  readonly icon: {
-    readonly mimeType: string;
-    readonly bytes: Uint8Array;
-    readonly hash: string;
-  };
+  readonly icon: AtlasToolIcon;
 }
 
 interface RuntimeAtlasTool extends LoadedAtlasTool {
@@ -120,7 +131,10 @@ export interface AtlasToolExecution {
 export class AtlasTools extends Context.Service<
   AtlasTools,
   {
+    /** Tools Atlas runs itself. */
     readonly tools: ReadonlyArray<LoadedAtlasTool>;
+    readonly nativeTools: ReadonlyArray<LoadedNativeAtlasTool>;
+    /** Both kinds, for clients. */
     readonly catalog: ReadonlyArray<AtlasToolSummary>;
     /** Validated, time-limited, interruptible; the result is JSON with secrets redacted. */
     readonly execute: (execution: AtlasToolExecution) => Effect.Effect<unknown, AtlasToolFailure>;
@@ -168,7 +182,10 @@ const ACCESS = new Set<string>(AtlasToolAccess.literals);
 const validate = (
   directoryName: string,
   definition: unknown,
-): { readonly ok: AtlasToolDefinition } | { readonly problem: string } => {
+):
+  | { readonly ok: AtlasToolDefinition }
+  | { readonly native: AtlasNativeToolDefinition }
+  | { readonly problem: string } => {
   if (!isRecord(definition)) return { problem: "the factory did not return an object" };
   if (definition.id !== directoryName) {
     return { problem: `its id must be "${directoryName}", the name of its folder` };
@@ -178,6 +195,28 @@ const validate = (
   }
   if (!isRecord(definition.actions) || Object.keys(definition.actions).length === 0) {
     return { problem: "it has no actions" };
+  }
+  if (definition.native === true) {
+    const known: ReadonlyArray<string> | undefined = Object.entries(ATLAS_NATIVE_TOOL_ACTIONS).find(
+      ([id]) => id === directoryName,
+    )?.[1];
+    if (known === undefined) {
+      return { problem: `Atlas recognizes no native tool called "${directoryName}"` };
+    }
+    if (Object.keys(definition.actions).toSorted().join() !== known.toSorted().join()) {
+      return { problem: `its actions must be exactly: ${known.join(", ")}` };
+    }
+    for (const [actionId, action] of Object.entries(definition.actions)) {
+      if (
+        !isRecord(action) ||
+        !nonEmpty(action.displayName) ||
+        typeof action.access !== "string" ||
+        !ACCESS.has(action.access)
+      ) {
+        return { problem: `action ${actionId} needs a displayName and an access level` };
+      }
+    }
+    return { native: definition as unknown as AtlasNativeToolDefinition };
   }
   for (const [actionId, action] of Object.entries(definition.actions)) {
     if (!ATLAS_TOOL_ACTION_ID_PATTERN.test(actionId)) {
@@ -254,7 +293,7 @@ const loadTool = Effect.fn("AtlasTools.loadTool")(function* (
   if (built._tag === "Failure") return `its factory threw: ${causeText(built.failure.cause)}`;
   const checked = validate(directoryName, built.success);
   if ("problem" in checked) return checked.problem;
-  const definition = checked.ok;
+  const definition = "native" in checked ? checked.native : checked.ok;
 
   const iconPath = path.join(toolDir, definition.icon);
   const mimeType = ICON_TYPES[path.extname(iconPath).toLowerCase()];
@@ -267,6 +306,8 @@ const loadTool = Effect.fn("AtlasTools.loadTool")(function* (
   }
   const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes.value));
   const hash = Buffer.from(digest).toString("hex").slice(0, 16);
+  const icon: AtlasToolIcon = { mimeType, bytes: bytes.value, hash };
+  if ("native" in definition) return { kind: "native" as const, definition, icon };
 
   const actions: Array<LoadedAtlasToolAction> = [];
   for (const [actionId, action] of Object.entries(definition.actions)) {
@@ -297,7 +338,7 @@ const loadTool = Effect.fn("AtlasTools.loadTool")(function* (
       encodeOutput: Schema.encodeUnknownEffect(action.output as unknown as Schema.Codec<unknown>),
     });
   }
-  return { definition, actions, icon: { mimeType, bytes: bytes.value, hash } };
+  return { kind: "direct" as const, definition, actions, icon };
 });
 
 export const make = Effect.gen(function* () {
@@ -317,6 +358,7 @@ export const make = Effect.gen(function* () {
 
   const toolsDir = yield* resolveAtlasToolsDir();
   const loaded: Array<RuntimeAtlasTool> = [];
+  const nativeTools: Array<LoadedNativeAtlasTool> = [];
 
   if (toolsDir === undefined) {
     yield* Effect.logWarning("Atlas Tools: no tools folder found; Atlas runs without tools.");
@@ -343,6 +385,10 @@ export const make = Effect.gen(function* () {
       const result = yield* loadTool(toolDir, directoryName);
       if (typeof result === "string") {
         yield* Effect.logWarning(`Atlas Tools: skipped "${directoryName}": ${result}`);
+        continue;
+      }
+      if (result.kind === "native") {
+        nativeTools.push({ id: directoryName, definition: result.definition, icon: result.icon });
         continue;
       }
       const { definition } = result;
@@ -381,7 +427,12 @@ export const make = Effect.gen(function* () {
       });
     }
     yield* Effect.logInfo(
-      `Atlas Tools: loaded ${loaded.map((tool) => tool.id).join(", ") || "none"} from ${toolsDir}`,
+      `Atlas Tools: loaded ${
+        [...loaded, ...nativeTools]
+          .map((tool) => tool.id)
+          .toSorted()
+          .join(", ") || "none"
+      } from ${toolsDir}`,
     );
   }
 
@@ -583,22 +634,40 @@ export const make = Effect.gen(function* () {
     return joined.length <= budget ? joined : `${joined.slice(0, budget).toWellFormed()}\n[…]`;
   });
 
-  const catalog: ReadonlyArray<AtlasToolSummary> = loaded.map((tool) => ({
+  const presented = (tool: LoadedAtlasTool | LoadedNativeAtlasTool) => ({
     id: tool.id,
     displayName: tool.definition.displayName,
     description: tool.definition.description,
     iconPath: `${ATLAS_TOOL_ICON_ROUTE_PREFIX}/${tool.id}/icon?v=${tool.icon.hash}`,
-    available: tool.available,
-    actions: tool.actions.map((action) => ({
-      id: action.id,
-      displayName: action.definition.displayName,
-      access: action.definition.access,
-      requiresConfirmation: action.definition.requiresConfirmation === true,
+  });
+  const catalog: ReadonlyArray<AtlasToolSummary> = [
+    ...loaded.map((tool) => ({
+      ...presented(tool),
+      kind: "direct" as const,
+      available: tool.available,
+      actions: tool.actions.map((action) => ({
+        id: action.id,
+        displayName: action.definition.displayName,
+        access: action.definition.access,
+        requiresConfirmation: action.definition.requiresConfirmation === true,
+      })),
     })),
-  }));
+    ...nativeTools.map((tool) => ({
+      ...presented(tool),
+      kind: "native" as const,
+      available: true,
+      actions: Object.entries(tool.definition.actions).map(([id, action]) => ({
+        id,
+        displayName: action.displayName,
+        access: action.access,
+        requiresConfirmation: false,
+      })),
+    })),
+  ];
 
   return AtlasTools.of({
     tools: loaded,
+    nativeTools,
     catalog,
     execute,
     turnContext,

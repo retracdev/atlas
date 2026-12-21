@@ -2037,13 +2037,20 @@ export const layer: Layer.Layer<
           maxCharsPerMessage: settings.contextMessageMaxChars,
           now: yield* DateTime.now,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          tools: atlasTools.tools
-            .filter((tool) => tool.available)
-            .map((tool) => ({
-              displayName: tool.definition.displayName,
-              description: tool.definition.description,
-              toolNames: tool.actions.map((action) => action.mcpName),
+          tools: [
+            ...atlasTools.tools
+              .filter((tool) => tool.available)
+              .map((tool) => ({
+                displayName: tool.definition.displayName,
+                description: tool.definition.description,
+                toolNames: tool.actions.map((action) => action.mcpName),
+              })),
+            ...atlasTools.nativeTools.map(({ definition }) => ({
+              displayName: definition.displayName,
+              description: definition.description,
+              toolNames: [],
             })),
+          ],
           // Cheap local lookups (such as keyword-matched memories), capped by Atlas settings.
           toolContext: yield* atlasTools.turnContext(providerMessage.text),
         });

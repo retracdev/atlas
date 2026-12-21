@@ -4230,14 +4230,7 @@
   "0a85b907cb9dc873": "Gotowe",
   "7648cd8201317d85": "Niepowodzenie",
   "cfc3f175863ddf0f": "Zatrzymano",
-  "914c456caa0095e0": ["Ładowanie wtyczek ", ["provider"]],
-  "51922e4821d3a5fd": ["Uruchamianie serwerów MCP ", ["provider"]],
-  "c357fbf49a743a2a": ["Ładowanie hooków ", ["provider"]],
-  "9fe662d0d3580421": ["Ładowanie reguł i umiejętności ", ["provider"]],
-  "40672ba298cf084b": ["Wznawianie sesji ", ["provider"]],
-  "8d197b81c6f5e184": ["Łączenie z ", ["provider"]],
-  "050c92d7ab3abe95": ["Uruchamianie ", ["provider"]],
-  "f000b56920d8deae": "Uruchamianie",
+  "558e3458e4a6c387": "Uruchamianie Atlas",
   "552052a11ae4c14c": "Bezczynne",
   "522d9cf03359e241": "Oczekiwanie",
   "a9085ba0260e7e7b": "Ukończone",
@@ -10396,6 +10389,7 @@
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "m"],
   "d982aa7a55f924d6": [["minutes"], "m"],
   "288031dec53431e0": [["hours"], "h"],
+  "bc9419dbf504b966": "Źródła",
   "f1a84eb2e1519fa6": [
     [
       "count",

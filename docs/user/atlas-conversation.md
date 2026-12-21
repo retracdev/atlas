@@ -12,6 +12,10 @@ With Claude and Codex models Atlas reads new messages mid-task. Other providers 
 
 Atlas can put an emoji on your message, on its own or together with a reply. You can react to anything Atlas says: hover over the message (or look below it on a phone), choose the smiley, and pick an emoji. The plus button shows every emoji, with search. Pick the same one again to remove it. Atlas sees your reaction, but it does not stop its work or start a new reply because of it.
 
+## Sources
+
+When Atlas uses the web to answer, a **Sources** line under the answer shows the websites it used and how many pages. Tap it to see each page's title, site, and, when known, its date and a short excerpt, and to open it. Sources stay with the answer. Answers from before this feature don't have them.
+
 ## History
 
 Everything you and Atlas say is saved on the server with its timestamp, along with attachments. The conversation survives browser refreshes, server restarts, and model changes. Scroll up to read older messages; Atlas loads them as you go, so a long history stays fast.
@@ -32,6 +36,10 @@ While Atlas is working on a message, its tool calls and their results stay in th
 ## Tools
 
 Atlas has tools it uses on its own when they help. Each use appears in the conversation as the tool's icon and name, the action ("Memory · Save"), and whether it is running, done, failed or cancelled. Tap one to see exactly what Atlas sent and what came back. When Atlas uses the same tool several times in a row with the same outcome, those uses stack into one row with a count on the icon; a failed one always gets its own row. Tap the stack to see each use.
+
+### Web
+
+Atlas searches the web and opens pages with whatever the model you picked offers, so there is no separate search service to set up. Tap a use to see what it searched for or opened. A model without web access can't use it.
 
 ### Memory
 
@@ -67,7 +75,7 @@ Atlas keeps its own files in the `atlas` folder inside the server's data directo
 - `contextWindowMessages` (0–50): how many earlier messages Atlas sees with each new one.
 - `contextMessageMaxChars` (200–100000): longer messages in that window are shortened to this many characters. Your history keeps the full text.
 - `toolContextMaxChars` (0–8000): the most text tools may add in front of each message, such as matching memories. `0` turns it off.
-- `disabledTools`: tool ids to switch off, for example `["history"]`. This one needs a server restart.
+- `disabledTools`: tool ids to switch off, for example `["history"]`. This one needs a server restart. Listing `web` only hides it; the model keeps its own web access.
 
 Tools that connect to other services read their keys and addresses from the server's environment variables; each tool's README in [`/tools`](../../tools/README.md) lists them. Set them for the service with `systemctl --user edit atlas` and restart it.
 

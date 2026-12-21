@@ -130,7 +130,7 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
-  presentProviderStarting,
+  ATLAS_STARTING,
   pendingProviderStartup,
   deriveThreadPendingBackgroundTasks,
   deriveThreadStructureRuntime,
@@ -1087,14 +1087,8 @@ export default function ChatView(props: ChatViewProps) {
       : localDraftThread;
   const serverLatestRun =
     serverProjection === null ? null : deriveLatestThreadRun(serverProjection);
-  const activityProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
   const serverActivityRun =
-    serverProjection === null
-      ? null
-      : deriveThreadActivityRun(
-          serverProjection,
-          serverThread === null ? undefined : activityProviders,
-        );
+    serverProjection === null ? null : deriveThreadActivityRun(serverProjection);
   const serverRuntime =
     serverProjection === null ? null : deriveThreadStructureRuntime(serverProjection);
   const runlessWorkStartedAt =
@@ -1898,27 +1892,18 @@ export default function ChatView(props: ChatViewProps) {
   const activeWorkStartedAt =
     deriveActiveWorkStartedAt(activeActivityRun, activeRuntime, localDispatchStartedAt) ??
     runlessWorkStartedAt;
-  // Until the server has the run, a send shows the provider it is starting, not the thinking brain.
+  // Until the server has the run, a send says Atlas is starting, not that it is thinking.
   const dispatchedProviderEntry =
     providerInstanceEntries.find((entry) => entry.instanceId === localDispatchProviderInstanceId) ??
     selectedProviderEntry;
-  const dispatchedProviderStartup =
-    dispatchedProviderEntry === undefined
-      ? null
-      : pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId);
   const providerStartingRun =
     activeActivityRun?.providerStartingLabelMsg !== undefined
       ? activeActivityRun
       : isSendBusy &&
           dispatchedProviderEntry !== undefined &&
-          dispatchedProviderStartup !== null &&
+          pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId) &&
           (activeActivityRun === null || !ACTIVE_RUN_STATUSES.has(activeActivityRun.status))
-        ? presentProviderStarting({
-            instanceId: dispatchedProviderEntry.instanceId,
-            driver: dispatchedProviderEntry.driverKind,
-            displayName: dispatchedProviderEntry.snapshot.displayName,
-            phase: dispatchedProviderStartup.phase,
-          })
+        ? ATLAS_STARTING
         : null;
   const activeRunPreparing = activeActivityRun?.status === "preparing";
   const sendQueuesBehindSetup =
@@ -4341,11 +4326,6 @@ export default function ChatView(props: ChatViewProps) {
                   providerStartingLabel={
                     providerStartingRun?.providerStartingLabelMsg
                       ? messages(providerStartingRun.providerStartingLabelMsg)
-                      : null
-                  }
-                  providerStarting={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? (providerStartingRun.providerStarting ?? null)
                       : null
                   }
                   worktreeSetup={worktreeSetup}

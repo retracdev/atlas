@@ -124,6 +124,7 @@ import { outputRequestProblem } from "./runOutput.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import { withoutParentSpan } from "../serverActivation.ts";
+import { mergeWebSources, withWebSearchDetails } from "@t3tools/shared/webSources";
 import { recordThreadOpen } from "@t3tools/shared/paletteSearch";
 import { isSlashCommand } from "@t3tools/shared/composerTrigger";
 import {
@@ -826,6 +827,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "message.dispatch":
     case "turn-item.react":
     case "user-message.react":
+    case "user-message.add-sources":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -14491,6 +14493,70 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return transition.type === "apply_on_next_turn";
   });
 
+  /** The run now answering and the user messages it has read, newest first. */
+  const activeRunUserMessages = Effect.fn("Orchestrator.activeRunUserMessages")(function* (
+    command: OrchestrationV2ServerCommand,
+    threadId: ThreadId,
+  ) {
+    const { runs } = yield* projectionStore
+      .getThreadRecords(threadId, ["runs"], { runStatuses: ["running", "waiting", "starting"] })
+      .pipe(mapDispatchError(command));
+    const run = runs.findLast(isActiveRun);
+    if (run === undefined) return null;
+    const recent = yield* projectionStore
+      .getTurnItemTail(threadId, { runIds: [run.id], types: ["user_message"], limit: 20 })
+      .pipe(mapDispatchError(command));
+    return {
+      run,
+      // A message the agent has not read yet is still pending.
+      messages: recent.filter(
+        (item) => item.type === "user_message" && item.status === "completed",
+      ),
+    };
+  });
+
+  /**
+   * Sources the agent lists before its answer exists go on the message being answered: history
+   * always loads it, and later writes keep it.
+   */
+  const dispatchSources = Effect.fn("Orchestrator.dispatchSources")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "user-message.add-sources" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const reject = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    const active = yield* activeRunUserMessages(command, command.threadId);
+    const item = active?.messages[0];
+    if (active === null || item === undefined) return yield* reject("No answer is being written.");
+    const listed = mergeWebSources(command.sources);
+    if (listed.length === 0) return yield* reject("None of those are web page addresses.");
+    const searches = yield* projectionStore
+      .getTurnItemTail(command.threadId, {
+        runIds: [active.run.id],
+        types: ["web_search"],
+        limit: 100,
+      })
+      .pipe(mapDispatchError(command));
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      runId: active.run.id,
+      ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+      occurredAt: yield* DateTime.now,
+      payload: {
+        ...item,
+        sources: withWebSearchDetails(mergeWebSources(item.sources, listed), searches),
+      },
+    });
+  });
+
   const dispatchReaction = Effect.fn("Orchestrator.dispatchReaction")(function* (
     command:
       | Extract<OrchestrationV2Command, { readonly type: "turn-item.react" }>
@@ -14516,30 +14582,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* reject("That message cannot take a reaction.");
       }
     } else {
-      const { runs } = yield* projectionStore
-        .getThreadRecords(command.threadId, ["runs"], {
-          runStatuses: ["running", "waiting", "starting"],
-        })
-        .pipe(mapDispatchError(command));
-      const run = runs.findLast(isActiveRun);
-      if (run === undefined) return yield* reject("No turn is running.");
-      const recent = yield* projectionStore
-        .getTurnItemTail(command.threadId, {
-          runIds: [run.id],
-          types: ["user_message"],
-          limit: 20,
-        })
-        .pipe(mapDispatchError(command));
+      const active = yield* activeRunUserMessages(command, command.threadId);
+      if (active === null) return yield* reject("No turn is running.");
       const quote = command.quote === undefined ? "" : quoteKey(command.quote);
-      // A message the agent has not read yet is still pending.
-      item = recent
-        .filter(
-          (candidate) =>
-            candidate.type === "user_message" &&
-            candidate.status === "completed" &&
-            quoteKey(candidate.text).includes(quote),
-        )
-        .toSorted((left, right) => right.ordinal - left.ordinal)[0];
+      item = active.messages.find(
+        (candidate) =>
+          candidate.type === "user_message" && quoteKey(candidate.text).includes(quote),
+      );
       if (item === undefined) {
         return yield* reject(
           quote === ""
@@ -19375,6 +19424,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "turn-item.react":
       case "user-message.react":
         yield* dispatchReaction(command, events);
+        break;
+      case "user-message.add-sources":
+        yield* dispatchSources(command, events);
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);

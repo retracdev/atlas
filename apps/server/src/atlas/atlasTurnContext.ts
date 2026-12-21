@@ -104,7 +104,7 @@ const shorten = (text: string, maxChars: number): string => {
 export interface AtlasTurnTool {
   readonly displayName: string;
   readonly description: string;
-  /** MCP tool names of its actions, such as `atlas_memory_save`. */
+  /** MCP tool names of its actions, such as `atlas_memory_save`. Empty for a native tool. */
   readonly toolNames: ReadonlyArray<string>;
 }
 
@@ -139,7 +139,11 @@ export function renderAtlasTurnContext(input: {
       : input.tools
           .map(
             (tool) =>
-              `- ${tool.displayName}: ${tool.description} Tools: ${tool.toolNames.join(", ")}.`,
+              `- ${tool.displayName}: ${tool.description} ${
+                tool.toolNames.length === 0
+                  ? "Native: use the tools your model already has for it."
+                  : `Tools: ${tool.toolNames.join(", ")}.`
+              }`,
           )
           .join("\n");
   return [

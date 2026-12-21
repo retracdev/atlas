@@ -1,4 +1,8 @@
-import { parseAtlasToolMcpName } from "@t3tools/contracts";
+import {
+  type ATLAS_NATIVE_TOOL_ACTIONS,
+  type OrchestrationV2TurnItem,
+  parseAtlasToolMcpName,
+} from "@t3tools/contracts";
 
 import { isT3McpServerName } from "./t3McpToolPresentation.ts";
 
@@ -40,4 +44,26 @@ export function resolveAtlasToolCall(toolName: string | null | undefined): Atlas
   if (cache.size >= CACHE_LIMIT) cache.clear();
   cache.set(toolName, ref);
   return ref;
+}
+
+type NativeToolCallRef = {
+  [Id in keyof typeof ATLAS_NATIVE_TOOL_ACTIONS]: {
+    readonly toolId: Id;
+    readonly actionId: (typeof ATLAS_NATIVE_TOOL_ACTIONS)[Id][number];
+  };
+}[keyof typeof ATLAS_NATIVE_TOOL_ACTIONS];
+
+/**
+ * The native Atlas Tool a turn item belongs to, or null. Adapters have already turned each
+ * provider's own events into these items, so nothing here depends on the provider.
+ */
+export function resolveNativeAtlasToolCall(
+  item: OrchestrationV2TurnItem,
+): NativeToolCallRef | null {
+  if (item.type !== "web_search") return null;
+  const opened =
+    item.action === undefined
+      ? /^https?:\/\/\S+$/i.test(item.patterns?.[0] ?? "")
+      : item.action === "open";
+  return { toolId: "web", actionId: opened ? "open" : "search" };
 }

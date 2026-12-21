@@ -32,7 +32,7 @@ type MuseToolPresentation = {
 } & (
   | Fields<"command_execution", "type" | "input" | "output" | "exitCode" | "description">
   | Fields<"file_change", "type" | "fileName" | "oldStr" | "newStr" | "diffStr">
-  | Fields<"web_search", "type" | "patterns" | "results">
+  | Fields<"web_search", "type" | "action" | "patterns" | "results">
   | Fields<"dynamic_tool", "type" | "toolName" | "input" | "output">
 );
 
@@ -144,6 +144,7 @@ export function museToolPresentation(
     return {
       ...shared,
       type: "web_search",
+      action: item.tool === "web_search" || !(pageUrl || args?.urls) ? "search" : "open",
       ...(patterns.length ? { patterns } : {}),
       ...(results.length ? { results } : {}),
     };

@@ -34,6 +34,7 @@ describe("Muse item presentation", () => {
       title: "web_fetch",
       status: "completed",
       type: "web_search",
+      action: "open",
       patterns,
       results: [{ snippet: visibleOutput }],
     });

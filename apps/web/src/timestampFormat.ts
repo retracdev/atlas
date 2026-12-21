@@ -115,6 +115,19 @@ export function resolveHour12(timestampFormat: TimestampFormat): boolean {
   return getTimestampFormatter(timestampFormat, false).resolvedOptions().hour12 ?? false;
 }
 
+/** A calendar date known to the year, month or day (`2026`, `2026-07`, `2026-07-15`). */
+export function formatPartialDate(date: string): string | null {
+  const [, month, day] = date.split("-");
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat(timestampLocale, {
+    year: "numeric",
+    ...(month === undefined ? {} : { month: "short" }),
+    ...(day === undefined ? {} : { day: "numeric" }),
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
 export function parseTimestampDate(isoDate: string): Date | null {
   const date = new Date(isoDate);
   return Number.isNaN(date.getTime()) ? null : date;

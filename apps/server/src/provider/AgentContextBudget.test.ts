@@ -202,6 +202,7 @@ const layerNoAtlasTools = Layer.succeed(
   AtlasTools.AtlasTools,
   AtlasTools.AtlasTools.of({
     tools: [],
+    nativeTools: [],
     catalog: [],
     execute: () => Effect.die("no Atlas Tools in this test"),
     turnContext: () => Effect.succeed(""),
@@ -353,7 +354,7 @@ const codexAdditionalContext = () =>
 it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
   // Claude Code loads these tools up front instead of behind ToolSearch, outside this budget.
   it.effect(
-    "only t3_background_wait, request_secret, and send_to_user ask Claude Code to load them up front",
+    "only the wait, secret, send and Atlas message tools ask Claude Code to load them up front",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpServer.McpServer;
@@ -364,6 +365,8 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["t3_background_wait", { "anthropic/alwaysLoad": true }],
           ["request_secret", { "anthropic/alwaysLoad": true }],
           ["send_to_user", { "anthropic/alwaysLoad": true }],
+          ["atlas_message_react", { "anthropic/alwaysLoad": true }],
+          ["atlas_message_sources", { "anthropic/alwaysLoad": true }],
         ]);
       }),
   );

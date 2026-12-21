@@ -566,6 +566,10 @@
       "types": "./src/atlasToolCall.ts",
       "import": "./src/atlasToolCall.ts"
     },
+    "./webSources": {
+      "types": "./src/webSources.ts",
+      "import": "./src/webSources.ts"
+    },
     "./t3McpToolPresentation": {
       "types": "./src/t3McpToolPresentation.ts",
       "import": "./src/t3McpToolPresentation.ts"

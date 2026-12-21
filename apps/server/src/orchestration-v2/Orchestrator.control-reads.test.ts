@@ -3760,6 +3760,26 @@ it.effect("Atlas takes messages into its running turn, holds reactions, and refu
     assert.isTrue(Exit.isFailure(missing));
     assert.isUndefined((yield* item("second"))?.reaction, "Atlas has not read this one yet");
 
+    for (const [name, url] of [
+      ["one", "https://www.example.com/a?utm_source=x"],
+      ["two", "http://example.com/a/"],
+      ["three", "https://docs.example.org/b"],
+    ] as const) {
+      yield* orchestrator.dispatch({
+        type: "user-message.add-sources",
+        commandId: CommandId.make(`atlas-chat:sources-${name}`),
+        threadId,
+        sources: [{ url, title: name }],
+      });
+    }
+    const answered = yield* item("first");
+    assert.deepEqual(
+      answered?.sources?.map((source) => source.title),
+      ["one", "three"],
+      "each page is listed once",
+    );
+    assert.equal(answered?.reaction, "\u2764\uFE0F");
+
     const now = yield* DateTime.now;
     const itemId = TurnItemId.make("turn-item:atlas-chat:reply");
     yield* projections.apply({

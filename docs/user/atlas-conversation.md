@@ -41,6 +41,21 @@ Atlas has tools it uses on its own when they help. Each use appears in the conve
 
 Atlas searches the web and opens pages with whatever the model you picked offers, so there is no separate search service to set up. Tap a use to see what it searched for or opened. A model without web access can't use it.
 
+### Browser
+
+Atlas has a browser of its own for sites it has to use rather than read: filling in a form, comparing options, or working in an account you are signed in to. It runs on the computer Atlas runs on, separate from your own browser.
+
+- **Watch.** Choose **Show browser** at the top of the conversation, or **Watch** on a browser step. Closing the panel doesn't stop Atlas, and you can open the browser any time to use it yourself.
+- **Take control.** You click and type in the page, and Atlas waits. It can't see the page until you choose **Return control to Atlas**, so this is how to sign in: never send Atlas a password in the conversation. Atlas asks when it needs you, for a sign-in, a code, a CAPTCHA, a payment or a file.
+- **Approve.** Before Atlas buys, sends, publishes, agrees to, deletes or changes something important, it shows you exactly what and where, and waits for **Allow once**. If the page changes in between, it asks again.
+- **Stop** ends what Atlas is doing in the browser until your next message.
+
+Tabs and sign-ins are kept when you close Atlas and when the server restarts. To sign out everywhere, use **Settings → Browser → Atlas Browser data**. To keep Atlas from using the browser, turn off **Agent browser access** there.
+
+Websites can contain text meant to mislead an assistant. Atlas is told to ignore it, and the approvals above don't depend on Atlas noticing, but stay signed in only where you are comfortable with that.
+
+The browser needs a [one-time setup](./install.md#browser) on most Linux machines.
+
 ### Memory
 
 Atlas keeps long-term notes about you and your world: preferences, people, projects, decisions, routines, standing instructions. It saves things that are likely to matter later, checks its memory before answering questions that depend on it, and corrects memories when you tell it something changed. Ask it to remember something and it will; ask it to forget something and it deletes that memory (your conversation history still has the messages).

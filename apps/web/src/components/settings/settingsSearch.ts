@@ -1338,6 +1338,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
   },
   {
+    id: "atlas-browser-data",
+    title: msg("Atlas Browser data"),
+    to: "/settings/browser",
+    scope: "environment",
+    searchTerms: [msg("clear cookies sign out logins history tabs profile website")],
+  },
+  {
     id: "device-sources",
     title: msg("Device sources"),
     to: "/settings/devices",

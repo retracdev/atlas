@@ -51,6 +51,11 @@ const stubWorkerBadges = (client: Browser | BrowserContext) => {
   };
 };
 
+export interface ProfileLaunch {
+  readonly proxyServer: string;
+  readonly args: ReadonlyArray<string>;
+}
+
 interface Options {
   readonly profilesDir: string;
   readonly executable: () => Promise<string>;
@@ -68,6 +73,8 @@ interface Options {
   /** Closes the shared browser once it has held no context for this long. */
   readonly idleBrowserMs?: number;
   readonly onContextClose?: (context: BrowserContext) => void;
+  /** Extra launch settings for one persistent profile, such as the proxy all its traffic uses. */
+  readonly profileLaunch?: (profileId: string) => Promise<ProfileLaunch | undefined>;
   readonly browserType?: Pick<BrowserType, "launch" | "launchPersistentContext">;
   readonly fs?: Pick<typeof NodeFSP, "mkdir" | "rm">;
 }
@@ -278,18 +285,32 @@ export class ServerBrowserContexts {
       return this.sharedContext(contextOptions);
     }
     const directory = this.profileDirectory(profileId);
-    await this.fs().mkdir(directory, { recursive: true });
+    // A profile holds signed-in sessions, so only the server's user may read it.
+    await this.fs().mkdir(directory, { recursive: true, mode: 0o700 });
     const { executable, ...options } = await this.launchOptions();
+    const profile = await this.options.profileLaunch?.(profileId);
     const chromium = this.chromium();
     const context = await this.launch(executable, (executablePath) =>
       chromium.launchPersistentContext(directory, {
         ...options,
         ...contextOptions,
         executablePath,
+        ...(profile === undefined
+          ? {}
+          : {
+              args: [...options.args, ...profile.args],
+              proxy: { server: profile.proxyServer },
+            }),
       }),
     );
     stubWorkerBadges(context);
     return context;
+  }
+
+  /** Closes a profile's browser and keeps its files; the next `contextFor` starts it again. */
+  async closeProfile(profileId: string) {
+    const context = await this.contexts.get(JSON.stringify([profileId, null]))?.catch(constVoid);
+    await context?.close();
   }
 
   private profileDirectory(profileId: string) {

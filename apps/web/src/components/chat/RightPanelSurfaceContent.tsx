@@ -44,6 +44,11 @@ import {
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
 );
+const AtlasBrowserPanel = lazy(() =>
+  import("../atlasBrowser/AtlasBrowserPanel").then((module) => ({
+    default: module.AtlasBrowserPanel,
+  })),
+);
 const DiffPanel = lazy(() => import("../DiffPanel"));
 const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
@@ -266,6 +271,12 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             visible={visible}
             onSendAnnotation={props.onSendAnnotation}
           />
+        </Suspense>
+      );
+    case "atlas-browser":
+      return (
+        <Suspense fallback={null}>
+          <AtlasBrowserPanel threadRef={threadRef} visible={visible} />
         </Suspense>
       );
     case "terminal":

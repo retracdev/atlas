@@ -207,6 +207,8 @@ export function ServerBrowserSurface(props: {
   readonly onPopup?: (tabId: string) => void;
   readonly className?: string;
   readonly pdfUrl?: string | null;
+  /** The owner decides who controls the page, and shows it: true takes control as soon as it can. */
+  readonly ownedControl?: boolean;
   readonly ref?: Ref<ServerBrowserHandle>;
 }) {
   const {
@@ -223,6 +225,7 @@ export function ServerBrowserSurface(props: {
     onPopup,
     className,
     pdfUrl = null,
+    ownedControl,
     ref,
   } = props;
   const gt = useGT();
@@ -664,6 +667,15 @@ export function ServerBrowserSurface(props: {
     visible,
   ]);
 
+  const claimsControl =
+    ownedControl === true &&
+    control?.canOperate === true &&
+    (control.controller === "agent" || control.controller === "unclaimed");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the stream to take control once the owner hands the page over
+  useEffect(() => {
+    if (claimsControl) clientRef.current?.send({ type: "takeControl" });
+  }, [claimsControl]);
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pauses frame streaming while the document is hidden without detaching viewer presence
   useEffect(() => {
     if (documentHidden) {
@@ -965,28 +977,30 @@ export function ServerBrowserSurface(props: {
       data-server-browser-surface={tabId}
       onMouseUp={handleMouseUp}
     >
-      <div
-        className={cn(
-          "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
-          controlPosition === "bottom" ? "order-last border-t" : "border-b",
-        )}
-      >
-        <span role="status" className="text-xs text-muted-foreground">
-          {previewStreamControlLabel(control, resolve)}
-        </span>
-        {control?.canOperate ? (
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={control.controller === "another-viewer"}
-            onClick={() =>
-              send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
-            }
-          >
-            {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
-          </Button>
-        ) : null}
-      </div>
+      {ownedControl === undefined ? (
+        <div
+          className={cn(
+            "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
+            controlPosition === "bottom" ? "order-last border-t" : "border-b",
+          )}
+        >
+          <span role="status" className="text-xs text-muted-foreground">
+            {previewStreamControlLabel(control, resolve)}
+          </span>
+          {control?.canOperate ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={control.controller === "another-viewer"}
+              onClick={() =>
+                send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
+              }
+            >
+              {control.controller === "you" ? <T>Release control</T> : <T>Take control</T>}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="relative min-h-0 flex-1">
         {pdfUrl ? (
           <embed

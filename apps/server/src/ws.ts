@@ -15,6 +15,7 @@ import {
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as AtlasBrowser from "./atlas/browser/AtlasBrowser.ts";
 import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
 import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import { listAgentTools } from "./mcp/resolveAgentTools.ts";
@@ -3343,6 +3344,7 @@ const layerWsRpc = (
   currentSession: EnvironmentAuth.AuthenticatedSession,
   clientAnalyticsProps: Readonly<Record<string, unknown>>,
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
+  atlasBrowser: AtlasBrowser.AtlasBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
   /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
@@ -4992,6 +4994,8 @@ const layerWsRpc = (
           [WS_METHODS.previewReportProfiles]: (input) => reportProfiles(input),
           [WS_METHODS.previewReportStatus]: (input) => previewManager.reportStatus(input),
           [WS_METHODS.subscribePreviewEvents]: (_input) => previewManager.events,
+          [WS_METHODS.atlasBrowserCommand]: (input) => atlasBrowser.command(input),
+          [WS_METHODS.subscribeAtlasBrowser]: (_input) => atlasBrowser.states,
           [WS_METHODS.subscribeHtmlPreviewTheme]: ({ threadId, theme }) =>
             threadViewers.watchPreviewTheme(threadId, theme),
           [WS_METHODS.deviceConfigure]: (input) => deviceService.configure(input),
@@ -5202,6 +5206,7 @@ export const makeWsRoute = <E, R>(
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
+    const atlasBrowser = yield* AtlasBrowser.AtlasBrowser;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -5232,6 +5237,7 @@ export const layer = Layer.unwrap(
                   connection.session,
                   connection.clientAnalyticsProps,
                   serverBrowser,
+                  atlasBrowser,
                   reportProfiles,
                   connection.settingsClient,
                   connection.directFileAttachments,

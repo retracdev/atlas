@@ -103,6 +103,27 @@ systemctl --user restart atlas.service
 
 Each tool's README in [`/tools`](../../tools/README.md) lists the names it reads. A tool whose key is missing stays off, and the log says which name it needs.
 
+## Browser
+
+Atlas has [its own browser](./atlas-conversation.md#browser). It downloads Chromium (about 120 MB) the first time it is used and runs it on the Atlas machine, without a screen. Chromium protects the machine from web pages with a sandbox, which Ubuntu 23.10 and later blocks until you allow it. Run this once:
+
+```sh
+cd ~/atlas
+sudo env "PATH=$PATH" "$(command -v vp)" env exec node apps/server/dist/bin.mjs browser setup --base-dir ~/.atlas
+```
+
+It allows the sandbox for this Chromium only, and installs missing libraries and fonts.
+
+The browser opens public websites only. To let it open something on your own network, name it in `~/.atlas/.env` and restart Atlas:
+
+```ini
+ATLAS_BROWSER_ALLOWED_HOSTS=homeassistant.local:8123, 192.168.1.20
+```
+
+Name a port wherever you can. Anything you list can be opened by Atlas and by pages it visits. A service on the Atlas machine itself always needs its port, and Atlas's own port stays closed.
+
+Chromium's version comes with Atlas, so [updating Atlas](#update) is how it gets security updates.
+
 ## Update
 
 ```sh

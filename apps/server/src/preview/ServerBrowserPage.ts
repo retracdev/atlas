@@ -255,7 +255,8 @@ const withoutTreeDataPayloads = (tree: string) =>
 const SNAPSHOT_TIMEOUT_MS = 10_000;
 const FRAME_ANSWER_MS = 1_000;
 
-// Include password and CSS-masked text in open shadow roots, normalized like accessible text.
+// Include password, card, one-time-code and CSS-masked text in open shadow roots, normalized like
+// accessible text.
 const DOTTED_SCRIPT = `(() => {
   const values = [];
   const visit = (root) => {
@@ -264,7 +265,9 @@ const DOTTED_SCRIPT = `(() => {
       const field = element.localName === "input" || element.localName === "textarea";
       if (!field && !element.isContentEditable) continue;
       const dots = getComputedStyle(element).getPropertyValue("-webkit-text-security");
-      if (element.type !== "password" && (dots === "none" || dots === "")) continue;
+      const secret = element.type === "password" ||
+        /\\b(?:cc-number|cc-csc|one-time-code|current-password|new-password)\\b/.test(element.autocomplete || "");
+      if (!secret && (dots === "none" || dots === "")) continue;
       // Raw as page text shows it, and normalized as the tree does.
       for (const value of field ? [element.value, element.defaultValue] : [element.textContent ?? ""])
         values.push(value, value.replace(/[\\u200b\\u00ad]/g, "").trim().replace(/\\s+/g, " "));
@@ -478,6 +481,60 @@ const maskTree = (tree: string, dotted: RegExp) =>
       );
     })
     .join("\n");
+
+type Track = <A>(stage: SnapshotStage, operation: () => Promise<A>) => Promise<A>;
+
+/** Brackets a tree read with reads of the values to hide, so one that changed meanwhile fails. */
+const watchDotted = async (page: Page, cdp: CDPSession, track: Track) => {
+  const { readers, read } = await track("frames", () => openReaders(page, cdp));
+  const before = await track("frames", () => read());
+  return async (tree: string) => {
+    const after = await track("frames", () => read(before));
+    // A value that changed meanwhile may be in the tree under neither reading.
+    if (after.some((values, i) => values && JSON.stringify(values) !== JSON.stringify(before[i])))
+      throw pageChanged();
+    const dotted = dottedPattern(after.flatMap((values) => values ?? []));
+    // Unread frames can expose values only if their content appears in the tree.
+    const unread = readers.flatMap((reader, i) => (after[i] ? [] : reader.frames));
+    const filled = /^\s*- iframe (?:\[active\] )?\[ref=(\S+?)\].*:$/gm;
+    for (const [, ref] of unread.length ? tree.matchAll(filled) : []) {
+      const iframe = await track("frames", () =>
+        page.locator(`aria-ref=${ref}`).elementHandle({ timeout: 2_000 }),
+      );
+      if (!iframe) throw pageChanged();
+      const frame = await track("frames", () => iframe.contentFrame());
+      void iframe.dispose().catch(constVoid);
+      if (frame && unread.includes(frame)) throw frameUnanswered();
+    }
+    // Redacted before masking, which could hide the `data:` scheme behind a password value's dots.
+    const redacted = withoutTreeDataPayloads(tree);
+    return {
+      tree: dotted ? maskTree(redacted, dotted) : redacted,
+      mask: (text: string) => (dotted ? text.replace(dotted, MASKED_VALUE) : text),
+    };
+  };
+};
+
+/**
+ * The page's accessibility tree with Playwright's own `ref`s, hiding what the page hides from a
+ * person. Without a screenshot, so it answers in milliseconds. `mask` hides the same values in
+ * other text read from the page at the same time.
+ */
+export const readMaskedTree = async (
+  page: Page,
+  cdp: CDPSession,
+  timeoutMs: number,
+): Promise<{ readonly tree: string; readonly mask: (text: string) => string }> => {
+  const attempt = async () => {
+    const settle = await watchDotted(page, cdp, (_stage, operation) => operation());
+    return settle(await page.ariaSnapshot({ mode: "ai", timeout: timeoutMs }));
+  };
+  return attempt().catch((cause: unknown) =>
+    isTimeout(cause) || (cause instanceof Error && cause.message === VALUE_TOO_LONG)
+      ? Promise.reject(cause)
+      : attempt(),
+  );
+};
 
 /** Chromium sizes the capture, so the reported size is read from the PNG header. */
 const pngSize = (base64: string) => {
@@ -768,8 +825,7 @@ const capture = async (
   const state = refsFor(input.page);
   invalidateRefs(input.page);
   const generation = state.generation;
-  const { readers, read } = await track("frames", () => openReaders(input.page, input.cdp));
-  const before = await track("frames", () => read());
+  const settle = await watchDotted(input.page, input.cdp, track);
   // Bracket the tree with value reads to detect changes; await tree completion before retrying failed captures.
   const pageAndScreenshot = Promise.all([
     track(
@@ -805,30 +861,10 @@ const capture = async (
       timeout: Math.max(1, deadline - Date.now() - 2_000),
     }),
   );
-  const after = await track("frames", () => read(before));
-  // A value that changed meanwhile may be in the tree under neither reading.
-  if (after.some((values, i) => values && JSON.stringify(values) !== JSON.stringify(before[i])))
-    throw pageChanged();
-  const dotted = dottedPattern(after.flatMap((values) => values ?? []));
-  // Unread frames can expose values only if their content appears in the tree.
-  const unread = readers.flatMap((reader, i) => (after[i] ? [] : reader.frames));
-  const filled = /^\s*- iframe (?:\[active\] )?\[ref=(\S+?)\].*:$/gm;
-  for (const [, ref] of unread.length ? tree.matchAll(filled) : []) {
-    const iframe = await track("frames", () =>
-      input.page.locator(`aria-ref=${ref}`).elementHandle({ timeout: 2_000 }),
-    );
-    if (!iframe) throw pageChanged();
-    const frame = await track("frames", () => iframe.contentFrame());
-    void iframe.dispose().catch(constVoid);
-    if (frame && unread.includes(frame)) throw frameUnanswered();
-  }
+  const { tree: maskedTree, mask } = await settle(tree);
   const [page, { full, data }] = await pageAndScreenshot;
   if (state.generation !== generation) throw pageChanged();
-  const mask = (text: string) => (dotted ? text.replace(dotted, MASKED_VALUE) : text);
-  // Redacted before the cut, so a payload crossing it can't leave its start showing, and before
-  // masking, which could hide the `data:` scheme behind a password value's dots.
-  const redacted = withoutTreeDataPayloads(tree);
-  const accessibilityTree = (dotted ? maskTree(redacted, dotted) : redacted)
+  const accessibilityTree = maskedTree
     .slice(0, MAX_VISIBLE_TEXT_LENGTH)
     .replace(/\[ref=((?:f\d+)?e\d+)\]/g, (_match, nativeRef: string) => {
       const ref = `t3-${generation}-${nativeRef}`;

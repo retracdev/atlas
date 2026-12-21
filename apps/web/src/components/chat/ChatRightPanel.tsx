@@ -65,6 +65,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     <RightPanelSheet
       animationDurationMs={sheetAnimationDurationMs}
       open={tabs.open === true}
+      expanded={tabs.activeSurfaceId === "atlas-browser"}
       onClose={onCloseSheet}
     >
       <RightPanelTabs

@@ -6,6 +6,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { AtlasBrowserRequests } from "./atlasBrowser/AtlasBrowserRequests";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -1391,7 +1392,10 @@ export default function ChatView(props: ChatViewProps) {
     ),
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
-  const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
+  const previewPanelOpen =
+    (activeRightPanelSurface?.kind === "preview" ||
+      activeRightPanelSurface?.kind === "atlas-browser") &&
+    browserAvailable;
   const rightPanelOpen = rightPanelState.isOpen;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
@@ -4206,7 +4210,10 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar && !isAtlasConversation ? threadPanelHeaderControl : null}
             {isAtlasConversation ? (
-              <AtlasChatHeader rightPanelOpen={inlineRightPanelOwnsTitleBar} />
+              <AtlasChatHeader
+                threadRef={activeThreadRef}
+                rightPanelOpen={inlineRightPanelOwnsTitleBar}
+              />
             ) : (
               <ChatHeader
                 activeThreadEnvironmentId={activeThread.environmentId}
@@ -4458,6 +4465,9 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {isAtlasConversation && activeThreadRef ? (
+                      <AtlasBrowserRequests threadRef={activeThreadRef} />
+                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

@@ -30,6 +30,7 @@ import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@t3tools/shared/AgentScope";
+import { resolveAtlasToolCall } from "@t3tools/shared/atlasToolCall";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { webSourcesLinkedIn, withWebSearchDetails } from "@t3tools/shared/webSources";
 import {
@@ -437,12 +438,18 @@ export const layer: Layer.Layer<
       }
       const linked = webSourcesLinkedIn(item.text);
       if (linked.length === 0) return [];
-      const searches = yield* projections.getTurnItemTail(item.threadId, {
+      const calls = yield* projections.getTurnItemTail(item.threadId, {
         runIds: [item.runId],
-        types: ["web_search"],
+        types: ["web_search", "dynamic_tool"],
         limit: 100,
       });
-      return searches.length === 0 ? [] : withWebSearchDetails(linked, searches);
+      const usedWeb = calls.some(
+        (call) =>
+          call.type === "web_search" ||
+          (call.type === "dynamic_tool" &&
+            resolveAtlasToolCall(call.toolName)?.toolId === "browser"),
+      );
+      return usedWeb ? withWebSearchDetails(linked, calls) : [];
     });
 
     /**

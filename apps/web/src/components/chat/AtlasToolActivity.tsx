@@ -1,5 +1,5 @@
-import type { AtlasToolSummary } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import type { AtlasToolSummary, ScopedThreadRef } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronRightIcon,
   CircleCheckIcon,
@@ -13,6 +13,13 @@ import { cn } from "~/lib/utils";
 import type { AtlasToolActivityStatus } from "../../session-logic";
 import { usePreparedConnection } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
+import {
+  atlasBrowserActivityLabel,
+  openAtlasBrowser,
+  useAtlasBrowserState,
+  useAtlasBrowserVisible,
+} from "../atlasBrowser/useAtlasBrowser";
+import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import type { AtlasToolRowCall } from "./MessagesTimeline.logic";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
@@ -167,11 +174,50 @@ function useAtlasToolPresentation(toolId: string) {
   }
   return {
     toolName: tool?.displayName ?? capitalize(toolId),
-    actionName: (actionId: string) =>
-      tool?.actions.find((candidate) => candidate.id === actionId)?.displayName ??
-      capitalize(actionId),
+    actionName: (call: AtlasToolRowCall) => {
+      const steps = toolId === "browser" ? browserStepNames(call) : [];
+      return steps.length > 0
+        ? steps.join(", ")
+        : (tool?.actions.find((candidate) => candidate.id === call.actionId)?.displayName ??
+            capitalize(call.actionId));
+    },
     iconUrl,
   };
+}
+
+/** A browser call that acts holds several steps; the row names those, as "Click, Type". */
+function browserStepNames({ actionId, input }: AtlasToolRowCall): ReadonlyArray<string> {
+  if (actionId !== "act" || typeof input !== "object" || input === null || !("steps" in input)) {
+    return [];
+  }
+  if (!Array.isArray(input.steps)) return [];
+  return [
+    ...new Set(
+      input.steps.flatMap((step: unknown) =>
+        typeof step === "object" && step !== null && "do" in step && typeof step.do === "string"
+          ? [capitalize(step.do)]
+          : [],
+      ),
+    ),
+  ];
+}
+
+/** What the browser does while its call runs, and the way to watch it. */
+function BrowserRowActivity({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+  const m = useMessages();
+  const state = useAtlasBrowserState(threadRef.environmentId);
+  const watching = useAtlasBrowserVisible(threadRef);
+  if (watching) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-2 pb-1 pl-8.5 text-muted-foreground text-xs">
+      {state?.activity ? (
+        <span className="min-w-0 truncate">{atlasBrowserActivityLabel(state.activity, m)}</span>
+      ) : null}
+      <Button size="xs" variant="outline" onClick={() => openAtlasBrowser(threadRef)}>
+        <T context="open the live browser view">Watch</T>
+      </Button>
+    </div>
+  );
 }
 
 /** One call inside an opened stack. */
@@ -208,10 +254,11 @@ export function AtlasToolActivityTimelineRow({
   const presentation = useAtlasToolPresentation(row.toolId);
   const { toolName, iconUrl } = presentation;
   const count = row.calls.length;
-  const actionNames = [
-    ...new Set(row.calls.map((call) => presentation.actionName(call.actionId))),
-  ].join(", ");
+  const actionNames = [...new Set(row.calls.map((call) => presentation.actionName(call)))].join(
+    ", ",
+  );
   const actionName = count > 1 ? `${actionNames} ×${count}` : actionNames;
+  const { threadRef } = use(TimelineRowCtx);
   return (
     <Collapsible className="mx-1 min-w-0">
       <CollapsibleTrigger
@@ -238,17 +285,16 @@ export function AtlasToolActivityTimelineRow({
           />
         </span>
       </CollapsibleTrigger>
+      {row.toolId === "browser" && row.status === "running" && threadRef ? (
+        <BrowserRowActivity threadRef={threadRef} />
+      ) : null}
       <CollapsiblePanel>
         {count === 1 ? (
           <RawDetails input={row.calls[0]?.input} output={row.calls[0]?.output} />
         ) : (
           <div className="mt-0.5 pl-8.5">
             {row.calls.map((call) => (
-              <StackedCall
-                key={call.id}
-                call={call}
-                actionName={presentation.actionName(call.actionId)}
-              />
+              <StackedCall key={call.id} call={call} actionName={presentation.actionName(call)} />
             ))}
           </div>
         )}

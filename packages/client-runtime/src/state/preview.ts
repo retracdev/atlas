@@ -60,6 +60,14 @@ export function createPreviewEnvironmentAtoms<R, E>(
       // Stream atoms publish only the last value per chunk; every preview event must arrive.
       transform: (stream) => stream.pipe(Stream.rechunk(1)),
     }),
+    atlasBrowser: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:atlas-browser",
+      tag: WS_METHODS.subscribeAtlasBrowser,
+    }),
+    atlasBrowserCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:atlas-browser:command",
+      tag: WS_METHODS.atlasBrowserCommand,
+    }),
     discoveredServers: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:preview:discovered-servers",
       tag: WS_METHODS.subscribeDiscoveredLocalServers,

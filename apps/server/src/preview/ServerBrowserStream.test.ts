@@ -125,6 +125,7 @@ it.effect.each([
     ]);
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
@@ -228,6 +229,7 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
       );
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
@@ -342,6 +344,7 @@ it.effect.each([
     let attachments = 0;
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
@@ -375,8 +378,10 @@ it.effect("serves a tab's download only to an authorized session", () =>
     const path = `${yield* fs.makeTempDirectoryScoped({ prefix: "t3-download-" })}/file`;
     yield* fs.writeFileString(path, "report contents");
     const requests: Array<unknown> = [];
+    let attachments = 0;
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: (input) =>
         Effect.sync(() => {
@@ -386,7 +391,10 @@ it.effect("serves a tab's download only to an authorized session", () =>
             : Option.none();
         }),
       answerFileChooser: () => Effect.succeed(false),
-      attachViewer: () => Effect.die("unused"),
+      attachViewer: () => {
+        attachments++;
+        return Effect.die("serving files must not attach a viewer");
+      },
     });
     const { auth, handler } = yield* makeWebHandler(browser);
     const serve = (scopes: ReadonlyArray<AuthEnvironmentScope>, url: string) =>
@@ -406,6 +414,7 @@ it.effect("serves a tab's download only to an authorized session", () =>
     expect(yield* Effect.promise(() => response.text())).toBe("report contents");
     const missing = yield* serve([AuthOrchestrationReadScope], `${base}&id=other`);
     expect(missing.status).toBe(404);
+    expect(attachments).toBe(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -415,8 +424,10 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
       chooserId: string;
       files: Array<{ name: string; mimeType: string; text: string }>;
     }> = [];
+    let attachments = 0;
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: (input) =>
@@ -431,7 +442,10 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
           });
           return input.chooserId === "chooser-1";
         }),
-      attachViewer: () => Effect.die("unused"),
+      attachViewer: () => {
+        attachments++;
+        return Effect.die("serving files must not attach a viewer");
+      },
     });
     const { auth, handler } = yield* makeWebHandler(browser);
     const upload = (
@@ -472,6 +486,7 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
       },
     ]);
     expect((yield* upload([AuthPreviewOperateScope], "stale")).status).toBe(409);
+    expect(attachments).toBe(0);
   }),
 );
 
@@ -504,6 +519,7 @@ it.effect.each([
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),
@@ -564,6 +580,7 @@ it.effect("pauses, resumes and resizes frame streaming over the wire for read-on
     });
     const browser = ServerBrowser.ServerBrowser.of({
       clearProfile: () => Effect.void,
+      manage: () => Effect.die("unused"),
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
       answerFileChooser: () => Effect.succeed(false),

@@ -19,8 +19,9 @@ export type AtlasToolAccess = "read" | "write" | "destructive" | "external";
  * else is `undefined` in its context.
  *
  * - `conversation:read`: search and read messages of the Atlas conversation.
+ * - `browser`: operate Atlas Browser, the Chromium the server runs.
  */
-export type AtlasHostCapability = "conversation:read";
+export type AtlasHostCapability = "conversation:read" | "browser";
 
 /** A configuration value a tool needs, read from an environment variable of the Atlas server. */
 export interface AtlasToolConfigField {
@@ -105,6 +106,92 @@ export interface AtlasConversationReader {
   ) => Promise<ReadonlyArray<AtlasConversationMessage>>;
 }
 
+export type AtlasBrowserStepKind =
+  | "click"
+  | "type"
+  | "press"
+  | "select"
+  | "scroll"
+  | "hover"
+  | "drag"
+  | "wait"
+  | "navigate"
+  | "back"
+  | "forward"
+  | "refresh"
+  | "dialog";
+
+/** One step of a browser batch. Which fields count depends on `do`; see `tools/browser/tool.ts`. */
+export interface AtlasBrowserStep {
+  readonly do: AtlasBrowserStepKind;
+  readonly target?: string | undefined;
+  readonly x?: number | undefined;
+  readonly y?: number | undefined;
+  readonly toTarget?: string | undefined;
+  readonly toX?: number | undefined;
+  readonly toY?: number | undefined;
+  readonly text?: string | undefined;
+  readonly append?: boolean | undefined;
+  readonly submit?: boolean | undefined;
+  readonly key?: string | undefined;
+  readonly values?: ReadonlyArray<string> | undefined;
+  readonly direction?: "up" | "down" | "left" | "right" | undefined;
+  readonly amount?: number | undefined;
+  readonly clicks?: number | undefined;
+  readonly button?: "left" | "right" | "middle" | undefined;
+  readonly url?: string | undefined;
+  readonly ms?: number | undefined;
+  readonly gone?: boolean | undefined;
+  readonly accept?: boolean | undefined;
+  /** What the step would do, when it needs the user's approval although nothing on the page says so. */
+  readonly consequence?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
+export type AtlasBrowserHelp =
+  | "sign_in"
+  | "verification"
+  | "captcha"
+  | "payment"
+  | "upload"
+  | "other";
+
+/**
+ * Atlas Browser, for tools that declare `browser`. Every method answers with text for the model;
+ * the server decides what needs the user's approval, so a tool cannot skip it.
+ */
+export interface AtlasBrowserAccess {
+  /** Call it from `turnContext`: a new message lifts an earlier stop. Says what is open, if anything. */
+  readonly beginTurn: () => string | undefined;
+  readonly navigate: (input: {
+    readonly url: string;
+    readonly tab?: string | undefined;
+    readonly newTab?: boolean | undefined;
+  }) => Promise<string>;
+  readonly read: (input: {
+    readonly tab?: string | undefined;
+    readonly mode?: "view" | "text" | undefined;
+    readonly find?: string | undefined;
+    readonly offset?: number | undefined;
+  }) => Promise<string>;
+  readonly act: (input: {
+    readonly tab?: string | undefined;
+    readonly steps: ReadonlyArray<AtlasBrowserStep>;
+    readonly view?: "changes" | "page" | "none" | undefined;
+  }) => Promise<string>;
+  /** Also attaches the picture to the result. */
+  readonly screenshot: (input: { readonly tab?: string | undefined }) => Promise<string>;
+  readonly tabs: (input: {
+    readonly action: "list" | "open" | "switch" | "close";
+    readonly tab?: string | undefined;
+  }) => Promise<string>;
+  readonly askUser: (input: {
+    readonly reason: string;
+    readonly kind: AtlasBrowserHelp;
+    readonly tab?: string | undefined;
+  }) => Promise<string>;
+}
+
 export interface AtlasToolContext {
   /** Aborted when the call times out or is cancelled. Pass it to `fetch` and other async work. */
   readonly signal: AbortSignal;
@@ -113,6 +200,8 @@ export interface AtlasToolContext {
   readonly storage: AtlasToolStorage;
   /** Present only when the tool declares `conversation:read`. */
   readonly conversation: AtlasConversationReader | undefined;
+  /** Present only when the tool declares `browser` and this server can run one. */
+  readonly browser: AtlasBrowserAccess | undefined;
   /** Identifies this call in logs and in `sourceMessageIds`-style references. */
   readonly executionId: string;
   readonly now: () => Date;
@@ -157,6 +246,7 @@ export interface AtlasToolAction<
   readonly timeoutMs?: number;
   /** Must be a `Schema.Struct`: the model sends an object. Annotate fields with descriptions. */
   readonly input: Input;
+  /** A `Schema.String` output reaches the model as plain text rather than JSON. */
   readonly output: Output;
   readonly run: (input: Input["Type"], context: AtlasToolContext) => Promise<Output["Type"]>;
 }

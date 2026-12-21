@@ -24,6 +24,7 @@ const RIGHT_PANEL_KINDS = [
   "files",
   "file",
   "preview",
+  "atlas-browser",
   "device",
   "terminal",
   "pull-request",
@@ -50,6 +51,8 @@ export interface DeviceTabTarget {
 export type RightPanelSurface =
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
+  /** The browser Atlas works in, tabs and all. */
+  | { id: "atlas-browser"; kind: "atlas-browser" }
   | { id: "device" | `device:${string}`; kind: "device"; target?: DeviceTabTarget; title?: string }
   | {
       id: `terminal:${string}`;
@@ -363,6 +366,8 @@ const singletonSurface = (
       return { id: "subagents", kind };
     case "device":
       return { id: "device", kind };
+    case "atlas-browser":
+      return { id: "atlas-browser", kind };
   }
 };
 

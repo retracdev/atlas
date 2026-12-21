@@ -150,6 +150,7 @@ import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as AtlasConfig from "./atlas/AtlasConfig.ts";
+import * as AtlasBrowser from "./atlas/browser/AtlasBrowser.ts";
 import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
 import * as AtlasToolsHttp from "./atlas/tools/AtlasToolsHttp.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
@@ -1075,7 +1076,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerIssueService),
   // The same activity instance RunExecutionService reports to, by layer memoization.
   Layer.provide(
-    ServerBrowser.layer.pipe(
+    AtlasBrowser.layer.pipe(
+      Layer.provideMerge(ServerBrowser.layer),
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
     ),
   ),

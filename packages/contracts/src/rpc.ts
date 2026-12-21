@@ -378,6 +378,7 @@ import {
   PreviewAdjustInput,
   PreviewSessionSnapshot,
 } from "./preview.ts";
+import { AtlasBrowserCommand, AtlasBrowserError, AtlasBrowserState } from "./atlasBrowser.ts";
 import {
   DeviceActionInput,
   DeviceCloseInput,
@@ -630,6 +631,7 @@ export const WS_METHODS = {
   previewClearProfile: "preview.clearProfile",
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
+  atlasBrowserCommand: "atlasBrowser.command",
   previewStopLocalServer: "preview.stopLocalServer",
 
   deviceConfigure: "device.configure",
@@ -809,6 +811,7 @@ export const WS_METHODS = {
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
+  subscribeAtlasBrowser: "subscribeAtlasBrowser",
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
@@ -2263,6 +2266,18 @@ const WsPreviewReportStatusRpc = Rpc.make(WS_METHODS.previewReportStatus, {
   error: Schema.Union([PreviewError, EnvironmentAuthorizationError]),
 });
 
+const WsAtlasBrowserCommandRpc = Rpc.make(WS_METHODS.atlasBrowserCommand, {
+  payload: AtlasBrowserCommand,
+  error: Schema.Union([AtlasBrowserError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribeAtlasBrowserRpc = Rpc.make(WS_METHODS.subscribeAtlasBrowser, {
+  payload: Schema.Struct({}),
+  success: AtlasBrowserState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribePreviewEventsRpc = Rpc.make(WS_METHODS.subscribePreviewEvents, {
   payload: Schema.Struct({}),
   success: PreviewEvent,
@@ -3016,6 +3031,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewClearProfileRpc,
   WsPreviewReportProfilesRpc,
   WsPreviewReportStatusRpc,
+  WsAtlasBrowserCommandRpc,
+  WsSubscribeAtlasBrowserRpc,
   WsSubscribePreviewEventsRpc,
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,

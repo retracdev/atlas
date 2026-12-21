@@ -166,7 +166,10 @@ describe("ServerBrowserContexts", () => {
       expect.objectContaining({ chromiumSandbox: true, executablePath: "/test/chromium-launcher" }),
     );
     expect(release).toHaveBeenCalledTimes(2);
-    expect(launches.mkdir).toHaveBeenCalledWith("/test/profiles/work%2Fteam", { recursive: true });
+    expect(launches.mkdir).toHaveBeenCalledWith("/test/profiles/work%2Fteam", {
+      recursive: true,
+      mode: 0o700,
+    });
     await pool.close();
     expect(human.close).toHaveBeenCalledTimes(1);
   });

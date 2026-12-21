@@ -57,6 +57,7 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type Project,
   resolveEnvironmentMachineKind,
+  isAtlasThreadId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -73,6 +74,7 @@ import {
   FileSearchIcon,
   FolderGit2Icon,
   FolderIcon,
+  Globe2Icon,
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -91,6 +93,7 @@ import {
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
+import { openAtlasBrowser } from "./atlasBrowser/useAtlasBrowser";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
@@ -1771,6 +1774,21 @@ function OpenCommandPaletteDialog(props: {
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
+      },
+    });
+  }
+
+  if (activeThread != null && isAtlasThreadId(activeThread.id)) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:open-atlas-browser",
+      searchTerms: ["browser", "web", "website", "watch", "sign in", "panel"],
+      title: gt`Show browser`,
+      icon: <Globe2Icon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "preview.toggle",
+      run: async () => {
+        openAtlasBrowser(threadRef);
       },
     });
   }

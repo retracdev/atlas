@@ -7,7 +7,7 @@ There are two kinds:
 - **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations.
 - **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation.
 
-Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards).
+Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards). Browser (`browser/`) is the reference for a tool that puts a service of the server in the model's hands.
 
 ## How it works
 
@@ -166,6 +166,7 @@ Schema tips:
 - Bound everything: string lengths, array sizes, number ranges. The model sees the bounds and Atlas enforces them.
 - Annotate fields with `description`; providers show it to the model.
 - Use `Schema.optionalKey(...)` for optional fields.
+- An action whose `output` is `Schema.String` answers with plain text instead of JSON, which suits long text such as a page.
 - Keep results small and useful. Return ids the model can pass to another action. Results over 100,000 characters are refused with `result_too_large`.
 
 `context` gives the action:
@@ -176,6 +177,7 @@ Schema tips:
 | `config`               | Values of the tool's declared `config`, by key.                                               |
 | `storage`              | The tool's private data folder: `read`, `write` (atomic), `remove`, `list`.                   |
 | `conversation`         | Read-only conversation search and retrieval, only for tools that declare `conversation:read`. |
+| `browser`              | Atlas Browser, only for tools that declare `browser`. Approvals happen inside it.             |
 | `executionId`, `now()` | This call's id and the current time.                                                          |
 | `showCard(card)`       | Shows the user a [card](#cards) above the answer.                                             |
 | `log(message, fields)` | The server log, under the tool's name. Never log secrets or user content.                     |
@@ -268,6 +270,7 @@ Boundaries that hold regardless of what a model sends:
 
 - A tool reads and writes only its own data folder. Paths with `..`, absolute paths, drive letters, backslashes and hidden segments are refused, and symlinks cannot lead outside.
 - Only tools that declare `capabilities: ["conversation:read"]` can read the conversation, and only read it.
+- Only tools that declare `capabilities: ["browser"]` can use Atlas Browser. What they do with it still waits for the user where it matters.
 - Only Atlas's own conversation can call Atlas tools; outside MCP clients do not see them.
 - Disable a tool without deleting it by listing its id in `disabledTools` in `<atlas data>/config.json`.
 
@@ -287,6 +290,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 - History: `history/README.md`, `history/tool.ts`
 - Web (native): `web/README.md`, `web/tool.ts`
 - Sports (REST API and cards): `sports/README.md`, `sports/tool.ts`
+- Browser (server capability): `browser/README.md`, `browser/tool.ts`
 - The SDK: `sdk.ts`
 - Atlas Core: `apps/server/src/atlas/tools/` (loading, execution, storage, conversation reader) and `apps/server/src/mcp/AtlasToolsMcp.ts` (MCP serving)
 - Design constraints: `docs/internals/18_atlas.md`

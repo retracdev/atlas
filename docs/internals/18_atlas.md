@@ -113,3 +113,30 @@ narrow: no `_` in a tool id, or names become ambiguous.
   Only Atlas Tool calls may show a card, so another MCP server cannot imitate one.
 - **Loaded once.** Tools, their config and `disabledTools` are read at startup; changing them needs a
   restart. Settings that shape each turn (`toolContextMaxChars`) are read per turn.
+
+## Atlas Browser
+
+[`AtlasBrowser`](../../apps/server/src/atlas/browser/AtlasBrowser.ts) is a policy layer over the
+server's existing [`ServerBrowser`](../../apps/server/src/preview/ServerBrowser.ts): Chromium
+download and pinning, sandboxed launch over a pipe (there is no debugging port), profiles, streaming
+and input are shared with previews, through `manage()`. It adds one persistent browser, who is in
+control, and what needs approval. The `preview_*` tools are hidden in the Atlas thread so there is one
+way to drive it.
+
+- **The service enforces, the model is not trusted.** Page content reaches the model, so anything the
+  model asks for may have been written by a page. Approval is decided from the live element, its form
+  and the surrounding text (`consequences.ts`), bound to a fingerprint of all of it, and checked again
+  on the element right before the click. The model's `consequence` can only add an approval. Do not add
+  an input that lets it skip one.
+- **Approvals live in the service, not in the provider's prompt.** Providers differ in whether they can
+  ask, their prompts show tool input rather than what is on the page, and full access skips them.
+- **Every connection goes through the network guard.** It resolves a name once and connects to the
+  address it checked, so neither a redirect nor DNS rebinding reaches the private network. Checking
+  URLs before navigation alone would miss what pages load themselves.
+- **Control is browser-wide.** While the user drives, tools neither read nor capture, on any tab: a
+  sign-in often continues in a popup. Password and card values are masked by element, not by their text.
+- **Sessions are kept twice.** Chromium drops cookies without an expiry when it closes, which would sign
+  the user out of many sites on each idle close, so those are saved with the tabs in a private file.
+  Restoring a tab requests its address again.
+- **A real boundary, not a complete one.** An agent running with full access on the host has a shell and
+  can go around this service, and a page the user is signed in to can still be read into the model.

@@ -1,7 +1,9 @@
 import * as NodeURL from "node:url";
 
 import type {
+  AtlasBrowserAccess,
   AtlasConversationReader,
+  AtlasHostCapability,
   AtlasNativeToolDefinition,
   AtlasToolAction,
   AtlasToolContext,
@@ -31,6 +33,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { Tool } from "effect/ai";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -119,6 +122,17 @@ export interface LoadedAtlasTool {
   readonly icon: AtlasToolIcon;
 }
 
+export interface AtlasToolImage {
+  readonly data: Uint8Array;
+  readonly mimeType: string;
+}
+
+/** Atlas Browser for one tool call. */
+export type AtlasBrowserProvider = (call: {
+  readonly signal: AbortSignal;
+  readonly attachImage: (image: AtlasToolImage) => void;
+}) => AtlasBrowserAccess;
+
 interface RuntimeAtlasTool extends LoadedAtlasTool {
   readonly config: Readonly<Record<string, string | undefined>>;
   readonly redact: (text: string) => string;
@@ -133,6 +147,8 @@ export interface AtlasToolExecution {
   /** True when the user approved this call; actions that require confirmation refuse without it. */
   readonly confirmed: boolean;
   readonly threadId?: string | undefined;
+  /** Receives a picture the action adds to its result. */
+  readonly attachImage?: ((image: AtlasToolImage) => void) | undefined;
 }
 
 export class AtlasTools extends Context.Service<
@@ -148,6 +164,13 @@ export class AtlasTools extends Context.Service<
     /** Notes tools offer for a new turn, joined and capped. Empty when none have anything. */
     readonly turnContext: (userMessage: string) => Effect.Effect<string>;
     readonly events: Stream.Stream<AtlasToolExecutionEvent>;
+    /**
+     * Gives tools that declare `browser` their browser, until the scope closes. Handed over late:
+     * the browser reaches the conversation, which is built on top of these tools.
+     */
+    readonly provideBrowser: (
+      provider: AtlasBrowserProvider,
+    ) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/atlas/tools/AtlasTools") {}
 
@@ -182,6 +205,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const nonEmpty = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
+
+const CAPABILITIES: ReadonlyArray<unknown> = [
+  "conversation:read",
+  "browser",
+] satisfies ReadonlyArray<AtlasHostCapability>;
 
 const ACCESS = new Set<string>(AtlasToolAccess.literals);
 
@@ -252,9 +280,9 @@ const validate = (
   if (
     definition.capabilities !== undefined &&
     (!Array.isArray(definition.capabilities) ||
-      definition.capabilities.some((capability) => capability !== "conversation:read"))
+      definition.capabilities.some((capability) => !CAPABILITIES.includes(capability)))
   ) {
-    return { problem: 'capabilities may only list "conversation:read"' };
+    return { problem: `capabilities may only list ${CAPABILITIES.join(", ")}` };
   }
   return { ok: definition as unknown as AtlasToolDefinition };
 };
@@ -446,17 +474,33 @@ export const make = Effect.gen(function* () {
   const byId = new Map(loaded.map((tool) => [tool.id, tool]));
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
 
+  let browser: AtlasBrowserProvider | undefined;
+  const provideBrowser = (provider: AtlasBrowserProvider) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        browser = provider;
+      }),
+      () =>
+        Effect.sync(() => {
+          if (browser === provider) browser = undefined;
+        }),
+    );
+
   const contextFor = (
     tool: RuntimeAtlasTool,
     signal: AbortSignal,
     executionId: string,
     clock: Clock.Clock,
     showCard: AtlasToolContext["showCard"] = () => undefined,
+    attachImage: (image: AtlasToolImage) => void = () => undefined,
   ): AtlasToolContext => ({
     signal,
     config: tool.config,
     storage: tool.storage,
     conversation: tool.conversation,
+    browser: tool.definition.capabilities?.includes("browser")
+      ? browser?.({ signal, attachImage })
+      : undefined,
     executionId,
     // oxlint-disable-next-line effecttsgo/global-date -- tools are plain Promise code and take a Date.
     now: () => new Date(clock.currentTimeMillisUnsafe()),
@@ -588,7 +632,10 @@ export const make = Effect.gen(function* () {
     };
     return yield* Effect.tryPromise({
       try: (signal): Promise<unknown> =>
-        action.definition.run(input, contextFor(tool, signal, executionId, clock, showCard)),
+        action.definition.run(
+          input,
+          contextFor(tool, signal, executionId, clock, showCard, execution.attachImage),
+        ),
       catch: threw,
     }).pipe(
       Effect.catchTags({
@@ -715,6 +762,7 @@ export const make = Effect.gen(function* () {
     execute,
     turnContext,
     events: Stream.fromPubSub(events),
+    provideBrowser,
   });
 });
 

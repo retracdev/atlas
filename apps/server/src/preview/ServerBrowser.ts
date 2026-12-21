@@ -96,13 +96,17 @@ import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
-import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
+import {
+  presentAsChrome,
+  type ProfileLaunch,
+  ServerBrowserContexts,
+} from "./ServerBrowserContexts.ts";
 import { BrowserControlInterrupted, SessionControl } from "./SessionControl.ts";
 import { installPdfDocumentNavigation, isPdfAssetUrl } from "./PdfDocumentNavigation.ts";
 
 type ServerBrowserContextsLike = Pick<
   ServerBrowserContexts,
-  "contextFor" | "scratchPage" | "connectDesktopPage" | "clearProfile" | "close"
+  "contextFor" | "scratchPage" | "connectDesktopPage" | "clearProfile" | "closeProfile" | "close"
 >;
 
 interface ServerBrowserContextsFactory {
@@ -410,9 +414,71 @@ export interface ServerBrowserViewer {
 
 export type ProfileReporter = (input: PreviewReportProfilesInput) => Effect.Effect<void>;
 
+export interface ManagedDialog {
+  readonly type: string;
+  readonly message: string;
+}
+
+/**
+ * One live tab of a managed browser. Look it up again before each use: a crash replaces its page.
+ */
+export interface ManagedTab {
+  readonly tabId: string;
+  readonly openerTabId: string | undefined;
+  readonly page: Page;
+  readonly cdp: CDPSession;
+  /** Runs one step in the tab's queue; rejects with `BrowserControlInterrupted` under human control. */
+  readonly run: <A>(work: () => Promise<A>) => Promise<A>;
+  readonly navigate: (url: string, timeoutMs: number) => Promise<void>;
+  readonly loadError: () => PreviewAutomationLoadError | undefined;
+  readonly loading: () => boolean;
+  readonly dialog: () => ManagedDialog | null;
+  readonly resolveDialog: (input: {
+    readonly accept: boolean;
+    readonly promptText?: string | undefined;
+  }) => Promise<void>;
+  /** The page asked for files and waits for a person to choose them. */
+  readonly awaitsFiles: () => boolean;
+  readonly downloads: () => ReadonlyArray<{
+    readonly fileName: string;
+    readonly sizeBytes: number;
+    readonly completedAt: string;
+  }>;
+  readonly watched: () => boolean;
+  /** Moves the agent cursor viewers see. Never waits, so a watched action runs at full speed. */
+  readonly point: (point: { readonly x: number; readonly y: number }, click: boolean) => void;
+  readonly captureLock: <A>(operation: () => Promise<A>) => Promise<A>;
+}
+
+/**
+ * A browser one server feature owns: its tabs share one persistent profile and one thread, live
+ * until their owner closes them, and accept human input only while the owner allows it.
+ */
+export interface ManagedBrowser {
+  readonly open: () => Promise<ManagedTab>;
+  readonly tab: (tabId: string) => ManagedTab | undefined;
+  readonly tabs: () => ReadonlyArray<ManagedTab>;
+  readonly close: (tabId: string) => Promise<void>;
+  readonly context: () => Promise<BrowserContext>;
+  /** Closes Chromium and keeps the profile. Every tab closes with it. */
+  readonly shutDown: () => Promise<void>;
+  /** Settles once no person holds a tab, when set to false. */
+  readonly allowHumanControl: (allowed: boolean) => Promise<void>;
+}
+
+export interface ManagedBrowserOptions {
+  readonly threadId: ThreadId;
+  /** Names both the tabs' owner and their profile. */
+  readonly owner: string;
+  readonly launch: () => Promise<ProfileLaunch>;
+  readonly tabLimit: number;
+}
+
 export class ServerBrowser extends Context.Service<
   ServerBrowser,
   {
+    readonly manage: (options: ManagedBrowserOptions) => Effect.Effect<ManagedBrowser>;
+
     readonly attachViewer: (input: {
       readonly threadId: string;
       readonly tabId: string;
@@ -810,6 +876,10 @@ const make = Effect.gen(function* () {
     { readonly page: Page; readonly openerTabId: string; readonly desktopMissed: boolean }
   >();
   const closedSessions = new Set<string>();
+  const managed = new Map<
+    string,
+    { readonly options: ManagedBrowserOptions; allowsHuman: boolean }
+  >();
   let hostConnectionId: string | null = null;
   let viewerResizeOrder = 0;
 
@@ -817,6 +887,7 @@ const make = Effect.gen(function* () {
   const contexts = contextsProvider.create({
     profilesDir: NodePath.join(config.stateDir, "server-browser", "profiles"),
     idleBrowserMs: 5 * 60_000,
+    profileLaunch: async (profileId) => managed.get(profileId)?.options.launch(),
     executable: () => runPromise(previewBrowser.executable),
     chrome: { version: PreviewBrowser.VERSION, platform: host.platform },
     // An agent scope keeps Chrome out of the server's memory protection and OOM score.
@@ -2151,7 +2222,7 @@ const make = Effect.gen(function* () {
   const agentAtTabLimit = (agentSessionId: string) =>
     [...tabs.values()].filter((tab) => tab.control.agentId === agentSessionId).length +
       openingReservations().filter((pending) => pending.agentId === agentSessionId).length >=
-    AGENT_TAB_LIMIT;
+    (managed.get(agentSessionId)?.options.tabLimit ?? AGENT_TAB_LIMIT);
   const atTabLimit = (agentSessionId: string) =>
     serverAtTabLimit() || agentAtTabLimit(agentSessionId);
 
@@ -2173,6 +2244,7 @@ const make = Effect.gen(function* () {
     return [...tabs.values()].filter(
       (tab) =>
         tab.control.agentId !== null &&
+        !managed.has(tab.control.agentId) &&
         !reclaimingTabs.has(tab) &&
         !isVisible(tab) &&
         tab.usedAt < cutoff,
@@ -4170,6 +4242,8 @@ const make = Effect.gen(function* () {
           if (!message) return;
           try {
             if (message.type === "takeControl") {
+              const owner = managed.get(tab.control.agentId ?? "");
+              if (owner && !owner.allowsHuman) return;
               const taking = tab.control.take(viewer.id);
               broadcastControl(tab);
               await taking;
@@ -4329,6 +4403,87 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  const managedTab = (tab: ServerTab, owner: string): ManagedTab => ({
+    tabId: tab.tabId,
+    openerTabId: tab.openerTabId,
+    page: tab.page,
+    cdp: tab.cdp,
+    run: (work) => tab.control.agent(owner, work),
+    navigate: (url, timeoutMs) => navigate(tab, url, "domContentLoaded", timeoutMs),
+    loadError: () => loadErrorOf(tab),
+    loading: () => tab.loading,
+    dialog: () => tab.dialog && { type: tab.dialog.type, message: tab.dialog.message },
+    resolveDialog: (input) =>
+      resolveDialog(tab, {
+        ...input,
+        ...(tab.dialog?.authChallengeId === undefined
+          ? {}
+          : { authChallengeId: tab.dialog.authChallengeId }),
+      }),
+    awaitsFiles: () => tab.fileChooser !== null,
+    downloads: () => tab.downloads,
+    watched: () => [...tab.viewers].some((viewer) => !viewer.paused),
+    point: ({ x, y }, click) => {
+      const sequence = ++pointerSequence;
+      const phase = click ? "click" : "move";
+      for (const viewer of tab.viewers) {
+        if (!viewer.paused) viewer.push({ _tag: "pointer", phase, x, y, sequence });
+      }
+    },
+    captureLock: (operation) => withCaptureLock(tab, operation),
+  });
+
+  const manage: ServerBrowser["Service"]["manage"] = (options) =>
+    Effect.sync(() => {
+      const { owner, threadId } = options;
+      const state = { options, allowsHuman: false };
+      managed.set(owner, state);
+      const owned = () => [...tabs.values()].filter((tab) => tab.control.agentId === owner);
+      return {
+        open: async () =>
+          managedTab(
+            await runPromise(
+              openTab({
+                threadId,
+                runtime: "server",
+                reveal: false,
+                profileId: owner,
+                automationOwner: owner,
+              }),
+            ),
+            owner,
+          ),
+        tab: (tabId) => {
+          const tab = tabs.get(tabKey(threadId, tabId));
+          return tab?.control.agentId === owner ? managedTab(tab, owner) : undefined;
+        },
+        tabs: () => owned().map((tab) => managedTab(tab, owner)),
+        close: async (tabId) => {
+          const tab = tabs.get(tabKey(threadId, tabId));
+          if (tab?.control.agentId === owner) dropTab(tab, true);
+        },
+        context: () => contexts.contextFor(owner),
+        shutDown: () => contexts.closeProfile(owner),
+        allowHumanControl: async (allowed) => {
+          state.allowsHuman = allowed;
+          if (allowed) return;
+          await Promise.all(
+            owned().map(async (tab) => {
+              const viewer = [...tab.viewers].find(({ id }) => id === tab.control.controller);
+              if (!viewer) return;
+              const releasing = tab.control.release(viewer.id, async () => {
+                await releaseViewerInput(viewer, tab.cdp);
+                viewer.requestedSize = null;
+                if (!tab.closing) await applySetting(tab, tab.setting);
+              });
+              broadcastControl(tab);
+              await releasing.catch(constVoid);
+            }),
+          );
+        },
+      };
+    });
+
   const clearProfile = (profileId: string) =>
     Effect.tryPromise({
       try: () => contexts.clearProfile(profileId),
@@ -4336,6 +4491,7 @@ const make = Effect.gen(function* () {
     });
 
   return ServerBrowser.of({
+    manage,
     attachViewer,
     clearProfile,
     profileReporter,

@@ -64,6 +64,7 @@ import {
 } from "~/components/device/DeviceSetup";
 import { isElectron } from "../../env";
 
+import { AtlasBrowserDataSetting } from "../atlasBrowser/AtlasBrowserDataSetting";
 import { Badge } from "../ui/badge";
 import {
   Menu,
@@ -1694,6 +1695,7 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
         <AgentBrowserAccessSetting />
+        <AtlasBrowserDataSetting />
       </SettingsSection>
       <SettingsSection id="browser" title={gt`Browsing`}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>

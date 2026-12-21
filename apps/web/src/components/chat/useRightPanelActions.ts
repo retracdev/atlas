@@ -8,6 +8,7 @@ import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
+  isAtlasThreadId,
   type DeviceServiceState,
   type ScopedThreadRef,
   type PreviewSessionSnapshot,
@@ -141,6 +142,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const onToggleDiffStable = useStableCallback(onToggleDiff);
   const createBrowserSurface = (profileId?: string, duplicateFrom?: PreviewSessionSnapshot) => {
     if (!activeThreadRef || !canOperatePreview) return;
+    // Atlas has one browser, shared with the person using it.
+    if (isAtlasThreadId(activeThreadRef.threadId)) {
+      useRightPanelStore.getState().open(activeThreadRef, "atlas-browser");
+      return;
+    }
     void addBrowserSurface({
       threadRef: activeThreadRef,
       openPreview,
@@ -235,6 +241,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       return;
     }
     if (!canOperatePreview) return;
+    if (isAtlasThreadId(activeThreadRef.threadId)) {
+      createBrowserSurface();
+      return;
+    }
     const panelSurface = selectSelectedRightPanelSurface(
       useRightPanelStore.getState().byThreadKey,
       activeThreadRef,

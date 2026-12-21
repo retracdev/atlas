@@ -23,6 +23,7 @@ import {
   type OrchestrationV2TurnItem,
   type ProviderThreadId,
   type ProviderTurnId,
+  isAtlasThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -851,10 +852,12 @@ export const layerWithOptions = (
             // Live providers build MCP clients once; reuse credentials across workspace handoffs.
             const {
               mcpProject,
-              browser: browserToolsAvailable,
+              browser: browserAccess,
               device: deviceToolsAvailable,
               tools,
             } = yield* agentAccessSettings(threadId);
+            // Atlas has its own Browser tool, so it gets neither the preview tools nor their guidance.
+            const browserToolsAvailable = browserAccess && !isAtlasThreadId(threadId);
             const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
               "orchestration",
               "worktree",

@@ -263,6 +263,7 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
             }
             confirmed = true;
           }
+          const images: Array<AtlasTools.AtlasToolImage> = [];
           const outcome = yield* atlasTools
             .execute({
               toolId: tool.id,
@@ -270,9 +271,21 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
               input: payload,
               confirmed,
               threadId: scope.thread.threadId,
+              attachImage: (image) => images.push(image),
             })
             .pipe(Effect.result);
           if (outcome._tag === "Success") {
+            // Text a tool wrote for the model; as JSON it would only cost more to read.
+            if (typeof outcome.success === "string") {
+              return new McpSchema.CallToolResult({
+                content: [
+                  { type: "text", text: outcome.success },
+                  ...images.map(
+                    ({ data, mimeType }) => ({ type: "image", data, mimeType }) as const,
+                  ),
+                ],
+              });
+            }
             return textResult(yield* jsonText(outcome.success), outcome.success);
           }
           const { code, message, retryable } = outcome.failure;

@@ -215,13 +215,13 @@ export function AtlasToolActivityTimelineRow({
   return (
     <Collapsible className="mx-1 min-w-0">
       <CollapsibleTrigger
-        className="group/atlas-tool flex w-full min-w-0 items-center gap-2.5 rounded-lg py-1 text-left text-sm"
+        className="group/atlas-tool flex w-full min-w-0 items-center gap-2.5 rounded-lg py-1.5 text-left text-sm"
         aria-label={gt`Show details of ${{ toolName }} · ${{ actionName }}`}
       >
         <span className="relative shrink-0">
           <AtlasToolIcon src={iconUrl} label={toolName} className="size-6" />
           {count > 1 ? (
-            <span className="-top-1.5 -right-1.5 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-3xs text-primary-foreground tabular-nums leading-none ring-2 ring-background">
+            <span className="-top-1 -right-1.5 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-3xs text-primary-foreground tabular-nums leading-none ring-2 ring-background">
               {count}
             </span>
           ) : null}

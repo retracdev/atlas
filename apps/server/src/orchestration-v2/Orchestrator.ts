@@ -109,7 +109,7 @@ import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
-import { normalizeReactionEmoji, reactionNotice } from "./messageReactions.ts";
+import { normalizeReactionEmoji, quoteKey, reactionNotice } from "./messageReactions.ts";
 import { modelSwitchSince } from "./modelSwitch.ts";
 import {
   contextBoundaryOrdinal,
@@ -14527,14 +14527,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .getTurnItemTail(command.threadId, {
           runIds: [run.id],
           types: ["user_message"],
-          limit: 10,
+          limit: 20,
         })
         .pipe(mapDispatchError(command));
+      const quote = command.quote === undefined ? "" : quoteKey(command.quote);
       // A message the agent has not read yet is still pending.
       item = recent
-        .filter((candidate) => candidate.status === "completed")
+        .filter(
+          (candidate) =>
+            candidate.type === "user_message" &&
+            candidate.status === "completed" &&
+            quoteKey(candidate.text).includes(quote),
+        )
         .toSorted((left, right) => right.ordinal - left.ordinal)[0];
-      if (item === undefined) return yield* reject("There is no message to react to.");
+      if (item === undefined) {
+        return yield* reject(
+          quote === ""
+            ? "There is no message to react to."
+            : "None of the user's messages in this turn contain that quote.",
+        );
+      }
     }
     const { reaction: _reaction, ...rest } = item;
     yield* emit(

@@ -4140,6 +4140,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     emoji: AtlasReactionEmoji,
+    /** Words from the message to react to, when it is not the latest one. */
+    quote: Schema.optional(Schema.String),
   }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({

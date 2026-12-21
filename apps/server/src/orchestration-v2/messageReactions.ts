@@ -19,6 +19,13 @@ export function assistantItemText(item: OrchestrationV2TurnItem): string | undef
   return undefined;
 }
 
+/** Text reduced to what a quote of it must share: models change spacing, case and quote marks. */
+export const quoteKey = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{Extended_Pictographic}]+/gu, " ")
+    .trim();
+
 export function quoteForReaction(text: string): string {
   const line = text.replace(/\s+/gu, " ").trim();
   return line.length <= REACTION_QUOTE_MAX_CHARS

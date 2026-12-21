@@ -643,6 +643,37 @@ function projectedWorkEntry(
   }
 }
 
+/**
+ * Drops the reply of a turn that answered with a reaction when it adds nothing: no text, or only
+ * the same emoji again.
+ */
+export function withoutReactionEchoes(
+  entries: ReadonlyArray<TimelineEntry>,
+): ReadonlyArray<TimelineEntry> {
+  const emojiByRun = new Map<RunId, Set<string>>();
+  for (const entry of entries) {
+    if (entry.kind !== "message" || entry.message.role !== "user") continue;
+    const reaction = entry.projectedItem?.item.reaction;
+    const runId = entry.projectedItem?.item.runId;
+    if (reaction === undefined || runId == null) continue;
+    emojiByRun.set(runId, (emojiByRun.get(runId) ?? new Set()).add(bareEmoji(reaction)));
+  }
+  if (emojiByRun.size === 0) return entries;
+  return entries.filter((entry) => {
+    if (entry.kind !== "message" || entry.message.role !== "assistant") return true;
+    const { message } = entry;
+    const emoji = message.runId == null ? undefined : emojiByRun.get(message.runId);
+    if (emoji === undefined || message.streaming || (message.attachments?.length ?? 0) > 0) {
+      return true;
+    }
+    const text = bareEmoji(message.text);
+    return text !== "" && !emoji.has(text);
+  });
+}
+
+/** Without the variation selectors that make one emoji compare unequal to itself. */
+const bareEmoji = (text: string) => text.trim().replaceAll("\uFE0F", "");
+
 /** Preserve visibleTurnItems' committed order; interleave client messages by timestamp. */
 export interface TimelineEntriesInput {
   readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;

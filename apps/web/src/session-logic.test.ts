@@ -35,6 +35,7 @@ import {
   isLatestRunSettled,
   selectMessageImageResources,
   type TimelineEntry,
+  withoutReactionEchoes,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
 } from "./session-logic";
@@ -1317,6 +1318,36 @@ describe("HTML renders in the timeline", () => {
       statusOf(call("completed", { isError: true, content: [{ type: "text", text: "failed" }] })),
     ).toBe("failed");
     expect(statusOf(call("interrupted"))).toBe("cancelled");
+  });
+
+  it("leaves out a reply that only repeats Atlas's reaction", () => {
+    const shown = (text: string) =>
+      withoutReactionEchoes(
+        deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: [
+            visible({
+              ...base("ask", 1),
+              type: "user_message",
+              messageId: MessageId.make("ask"),
+              inputIntent: "turn_start",
+              text: "Thanks!",
+              attachments: [],
+              createdBy: "user",
+              creationSource: "web",
+              reaction: "❤️",
+            }),
+            visible({
+              ...base("reply", 2),
+              type: "assistant_message",
+              messageId: MessageId.make("reply"),
+              text,
+              streaming: false,
+            }),
+          ],
+          optimisticMessages: [],
+        }),
+      ).length;
+    expect([shown(""), shown("\u2764"), shown("Any time ❤️")]).toEqual([1, 1, 2]);
   });
 
   it("stacks neighbouring Atlas Tool calls only for one tool with one outcome", () => {

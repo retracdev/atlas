@@ -3748,6 +3748,16 @@ it.effect("Atlas takes messages into its running turn, holds reactions, and refu
       emoji: "\u2764",
     });
     assert.equal((yield* item("first"))?.reaction, "\u2764\uFE0F");
+    const missing = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "user-message.react",
+        commandId: CommandId.make("atlas-chat:agent-react-missing"),
+        threadId,
+        emoji: "👍",
+        quote: "never said",
+      }),
+    );
+    assert.isTrue(Exit.isFailure(missing));
     assert.isUndefined((yield* item("second"))?.reaction, "Atlas has not read this one yet");
 
     const now = yield* DateTime.now;

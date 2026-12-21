@@ -35,7 +35,9 @@ const callDigest = (value: string) => {
   return (hash >>> 0).toString(16).padStart(8, "0");
 };
 
-const decodeReactInput = Schema.decodeUnknownOption(Schema.Struct({ emoji: AtlasReactionEmoji }));
+const decodeReactInput = Schema.decodeUnknownOption(
+  Schema.Struct({ emoji: AtlasReactionEmoji, quote: Schema.optional(Schema.String) }),
+);
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -61,10 +63,17 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
       name: ATLAS_REACT_TOOL_NAME,
       title: "React",
       description:
-        "Put one emoji on the user's latest message, like a reaction in a messaging app. Use it for acknowledgements, thanks, or news worth a reaction, alone or together with a written reply. Calling it again replaces the emoji.",
+        "Put one emoji on the user's latest message, like a reaction in a messaging app. Use it for acknowledgements, thanks, or news worth a reaction, alone or together with a written reply. When the reaction is the whole answer, end your turn right after it without writing anything. Calling it again replaces the emoji.",
       inputSchema: {
         type: "object",
-        properties: { emoji: { type: "string", description: "Exactly one emoji, such as 👍." } },
+        properties: {
+          emoji: { type: "string", description: "Exactly one emoji, such as 👍." },
+          quote: {
+            type: "string",
+            description:
+              "The first few words of the message to react to, copied from it. Needed when the user sent several messages and the reaction belongs on an earlier one; leave out for the latest.",
+          },
+        },
         required: ["emoji"],
         additionalProperties: false,
       },
@@ -90,6 +99,7 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
           commandId: CommandId.make(yield* random.uuidV4()),
           threadId,
           emoji: input.value.emoji,
+          ...(input.value.quote === undefined ? {} : { quote: input.value.quote }),
         })
         .pipe(
           Effect.as(textResult("Reacted.")),

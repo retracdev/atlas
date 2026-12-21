@@ -694,6 +694,53 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
+@keyframes thinking-loader-turn {
+  0%,
+  30% {
+    transform: rotate(0);
+  }
+  70%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+/* 5.26% is 80 units of the mark's 1520-unit view box. */
+@keyframes thinking-loader-spread {
+  0%,
+  12% {
+    transform: translate(0, 0);
+  }
+  45%,
+  55% {
+    transform: translate(5.26%, -5.26%);
+  }
+  88%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@utility thinking-loader-turn {
+  animation: thinking-loader-turn 2.4s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility thinking-loader-spread {
+  animation: thinking-loader-spread 2.4s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @keyframes live-activity-focus {
   from {
     transform: translateX(0);

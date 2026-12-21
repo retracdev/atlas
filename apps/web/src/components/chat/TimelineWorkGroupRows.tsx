@@ -49,6 +49,7 @@ import {
   type TimelineRow,
 } from "./timelineRowContext";
 import { T3AppIcon } from "../T3AppIcon";
+import { ThinkingLoader, ThinkingPhrase } from "./ThinkingIndicator";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
   failedToolIconClassName,
@@ -500,7 +501,6 @@ function CompactingLabel({ createdAt }: { createdAt: string | null }) {
 
 export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "thinking" }> }) {
   const ctx = use(TimelineRowCtx);
-  const gt = useGT();
   const m = useMessages();
   const { isCompacting, isPreparingWorktree, liveAnswerPreview, providerStartingLabel } =
     use(TimelineRowActivityCtx);
@@ -512,11 +512,11 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
       label={
         (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
         row.label ??
-        liveAnswerPreview ??
-        gt`Thinking`
+        liveAnswerPreview ?? <ThinkingPhrase />
       }
       iconName={row.label === undefined ? "brain" : "bot"}
       iconNode={providerStartingLabel === null ? undefined : <T3AppIcon className="size-4" />}
+      thinking={live && row.label === undefined && providerStartingLabel === null}
       active={live}
       shimmer={live}
     />
@@ -540,6 +540,7 @@ function LiveActivityRow({
   iconName,
   iconNode,
   toolIcon,
+  thinking = false,
   failed = false,
   active = false,
   shimmer = false,
@@ -549,6 +550,8 @@ function LiveActivityRow({
   /** Replaces the named icon. */
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
+  /** Shows the thinking animation as the icon. */
+  thinking?: boolean;
   failed?: boolean;
   active?: boolean;
   shimmer?: boolean;
@@ -565,6 +568,7 @@ function LiveActivityRow({
         iconName={iconName}
         iconNode={iconNode}
         toolIcon={toolIcon}
+        thinking={thinking}
         failed={failed}
         announceFailure={failed}
         active={animated && !shimmer}
@@ -576,6 +580,7 @@ function LiveActivityRow({
             iconName={iconName}
             iconNode={iconNode}
             toolIcon={toolIcon}
+            thinking={thinking}
             highlighted
           />
         </ActivityShimmerOverlay>
@@ -589,6 +594,7 @@ function LiveActivityContent({
   iconName,
   iconNode,
   toolIcon,
+  thinking = false,
   failed = false,
   announceFailure = false,
   active = false,
@@ -598,6 +604,8 @@ function LiveActivityContent({
   iconName: WorkEntryIconName | undefined;
   iconNode?: ReactNode;
   toolIcon?: ToolActivityIcon | undefined;
+  /** Shows the thinking animation as the icon. */
+  thinking?: boolean;
   failed?: boolean;
   announceFailure?: boolean;
   active?: boolean;
@@ -623,7 +631,12 @@ function LiveActivityContent({
             role={announceFailure ? "img" : undefined}
             aria-label={announceFailure ? gt`Tool call failed` : undefined}
           >
-            {iconNode ? (
+            {thinking ? (
+              // The shimmer's copy leaves it out, so the animation runs once.
+              highlighted ? null : (
+                <ThinkingLoader className="text-foreground" />
+              )
+            ) : iconNode ? (
               <span className={cn("flex", !highlighted && "opacity-70")}>{iconNode}</span>
             ) : (
               <ToolActivityIconView
@@ -684,6 +697,7 @@ export function LiveWorkEntryTimelineRow({
       ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  const thinking = row.active && !failed && row.entry.itemType === "reasoning";
 
   return (
     <button
@@ -730,10 +744,12 @@ export function LiveWorkEntryTimelineRow({
         label={
           thoughtIsStatus ? (
             row.active ? (
-              gt`Thinking`
+              <ThinkingPhrase />
             ) : (
               gt`Thought`
             )
+          ) : thinking && !row.entry.detail?.trim() ? (
+            <ThinkingPhrase />
           ) : row.entry.itemType === "reasoning" ? (
             <ChatMarkdown
               inline
@@ -754,6 +770,7 @@ export function LiveWorkEntryTimelineRow({
         }
         iconName={workEntryIconName(row.entry)}
         toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
+        thinking={thinking}
         failed={failed}
         active={row.active}
       />

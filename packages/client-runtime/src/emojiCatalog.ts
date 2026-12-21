@@ -11,8 +11,7 @@ const COMPONENT_GROUP = 2;
 let catalog: Promise<ReadonlyArray<CatalogEmoji>> | null = null;
 
 /** True for exactly one emoji, which is what a reaction takes. */
-export const isSingleEmoji = (text: string): boolean =>
-  new RegExp("^\\p{RGI_Emoji}$", "v").test(text);
+const isSingleEmoji = (text: string): boolean => new RegExp("^\\p{RGI_Emoji}$", "v").test(text);
 
 /** Every emoji in keyboard order. The names are large, so they load only when a picker opens. */
 export function loadEmojiCatalog(): Promise<ReadonlyArray<CatalogEmoji>> {

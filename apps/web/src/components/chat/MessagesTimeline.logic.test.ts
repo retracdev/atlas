@@ -2109,6 +2109,8 @@ it("keeps the latest stable rows when a text change is followed by a reorder", (
     kind: "sent-message",
     id,
     text,
+    itemId: TurnItemId.make(id),
+    reaction: undefined,
     createdAt: "2026-01-01T00:00:00Z",
   });
   const first = row("a", "one");

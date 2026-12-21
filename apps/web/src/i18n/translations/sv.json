@@ -10101,6 +10101,9 @@
   "12ae4f7487d24038": "Det gick inte att lägga till din reaktion",
   "c5b6a80a935c74f0": "Reagera på det här meddelandet",
   "17bd311b12def256": ["Du reagerade med ", ["emoji"], ". Ändra eller ta bort"],
+  "d1803c65ea06d568": "Välj en annan emoji",
+  "5b8f8b293fcaab03": "Sök emoji",
+  "3e634e370cf20c9c": "Ingen emoji hittades",
   "4e61e6a74e395adc": [
     [
       "count",

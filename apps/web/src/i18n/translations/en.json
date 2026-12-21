@@ -9987,6 +9987,9 @@
   "12ae4f7487d24038": "Could not add your reaction",
   "c5b6a80a935c74f0": "React to this message",
   "17bd311b12def256": ["You reacted ", ["emoji"], ". Change or remove it"],
+  "d1803c65ea06d568": "Choose another emoji",
+  "5b8f8b293fcaab03": "Search emoji",
+  "3e634e370cf20c9c": "No emoji found",
   "4e61e6a74e395adc": [
     [
       "count",

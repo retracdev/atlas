@@ -3,16 +3,24 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  loadEmojiCatalog,
+  searchEmoji,
+  type CatalogEmoji,
+} from "@t3tools/client-runtime/emoji-catalog";
 import { isAtlasThreadId, type ScopedThreadRef, type TurnItemId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
-import { SmilePlusIcon } from "lucide-react";
-import { use, useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { PlusIcon, SmilePlusIcon } from "lucide-react";
+import { use, useEffect, useState } from "react";
 
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { TimelineRowCtx } from "./timelineRowContext";
 
@@ -73,6 +81,7 @@ function ReactionPicker({
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const react = useAtomCommand(threadEnvironment.reactToTurnItem);
 
   const pick = async (emoji: string) => {
@@ -96,7 +105,13 @@ function ReactionPicker({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setBrowsing(false);
+      }}
+    >
       {reaction === undefined ? (
         <span
           className={cn(
@@ -131,22 +146,111 @@ function ReactionPicker({
         </PopoverTrigger>
       )}
       <PopoverPopup side="top" align="start" padding="compact" touchBackdrop>
-        <div className="flex gap-0.5">
-          {QUICK_REACTIONS.map((emoji) => (
+        {browsing ? (
+          <EmojiBrowser selected={reaction} onPick={(emoji) => void pick(emoji)} />
+        ) : (
+          <div className="flex gap-0.5">
+            {QUICK_REACTIONS.map((emoji) => (
+              <Button
+                key={emoji}
+                type="button"
+                size="icon-sm"
+                variant={emoji === reaction ? "secondary" : "ghost"}
+                aria-label={emoji}
+                aria-pressed={emoji === reaction}
+                onClick={() => void pick(emoji)}
+              >
+                {emoji}
+              </Button>
+            ))}
             <Button
-              key={emoji}
               type="button"
               size="icon-sm"
-              variant={emoji === reaction ? "secondary" : "ghost"}
-              aria-label={emoji}
-              aria-pressed={emoji === reaction}
-              onClick={() => void pick(emoji)}
+              variant="ghost-muted"
+              aria-label={gt`Choose another emoji`}
+              onClick={() => setBrowsing(true)}
             >
-              {emoji}
+              <PlusIcon />
             </Button>
-          ))}
-        </div>
+          </div>
+        )}
       </PopoverPopup>
     </Popover>
+  );
+}
+
+/** Every emoji with a search field; typing or pasting an emoji there offers that one. */
+function EmojiBrowser({
+  selected,
+  onPick,
+}: {
+  readonly selected: string | undefined;
+  readonly onPick: (emoji: string) => void;
+}) {
+  const gt = useGT();
+  const [catalog, setCatalog] = useState<ReadonlyArray<CatalogEmoji> | null>(null);
+  const [query, setQuery] = useState("");
+  // On touch, focus would open the keyboard over the emoji.
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the emoji names, which ship as a separate download
+  useEffect(() => {
+    let active = true;
+    loadEmojiCatalog().then(
+      (loaded) => {
+        if (active) setCatalog(loaded);
+      },
+      () => {
+        if (active) setCatalog([]);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+  const matches = catalog === null ? null : searchEmoji(catalog, query);
+
+  return (
+    <div className="flex w-68 flex-col gap-2">
+      <Input
+        type="search"
+        autoFocus={!isCoarsePointer}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          const first = matches?.[0];
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (query.trim() !== "" && first !== undefined) onPick(first.emoji);
+        }}
+        placeholder={gt`Search emoji`}
+        aria-label={gt`Search emoji`}
+      />
+      <div className="h-56 overflow-y-auto overscroll-contain">
+        {matches === null ? (
+          <div className="flex h-full items-center justify-center">
+            <Spinner size="sm" />
+          </div>
+        ) : matches.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            <T>No emoji found</T>
+          </p>
+        ) : (
+          <div className="grid grid-cols-8">
+            {matches.map(({ emoji, label }) => (
+              <button
+                key={emoji}
+                type="button"
+                aria-label={label}
+                aria-pressed={emoji === selected}
+                className="flex h-8 cursor-pointer items-center justify-center rounded-md text-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-accent"
+                onClick={() => onPick(emoji)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

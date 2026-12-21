@@ -10,7 +10,7 @@ With Claude and Codex models Atlas reads new messages mid-task. Other providers 
 
 ## Reactions
 
-Atlas can put an emoji on your message, on its own or together with a reply. You can react to anything Atlas says: hover over the message (or look below it on a phone), choose the smiley, and pick an emoji. Pick the same one again to remove it. Atlas sees your reaction, but it does not stop its work or start a new reply because of it.
+Atlas can put an emoji on your message, on its own or together with a reply. You can react to anything Atlas says: hover over the message (or look below it on a phone), choose the smiley, and pick an emoji. The plus button shows every emoji, with search. Pick the same one again to remove it. Atlas sees your reaction, but it does not stop its work or start a new reply because of it.
 
 ## History
 

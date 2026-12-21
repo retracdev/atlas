@@ -9,6 +9,7 @@
     }
   },
   "devDependencies": {
+    "@t3tools/contracts": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:"
   }

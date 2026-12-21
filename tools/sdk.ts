@@ -3,7 +3,10 @@
  * take `Schema` from the kit, never import `effect` at runtime: the server bundles its own copy
  * and schemas from a second copy do not work with it. Type-only imports are fine.
  */
+import type { AtlasCard } from "@t3tools/contracts";
 import type * as EffectSchema from "effect/Schema";
+
+export type { AtlasCard };
 
 /**
  * `read` changes nothing; `write` changes the tool's own data; `destructive` deletes or overwrites
@@ -113,6 +116,11 @@ export interface AtlasToolContext {
   /** Identifies this call in logs and in `sourceMessageIds`-style references. */
   readonly executionId: string;
   readonly now: () => Date;
+  /**
+   * Shows the user a card above Atlas's answer once the action succeeds; the last call wins. See
+   * "Cards" in `tools/README.md`. A card Atlas cannot draw is dropped, never the action's result.
+   */
+  readonly showCard: (card: AtlasCard) => void;
   /** Writes to the server log under the tool's name. Never log secrets or user content. */
   readonly log: (message: string, fields?: Readonly<Record<string, unknown>>) => void;
 }

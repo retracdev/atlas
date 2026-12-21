@@ -7,6 +7,8 @@ There are two kinds:
 - **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations.
 - **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation.
 
+Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards).
+
 ## How it works
 
 ```
@@ -175,11 +177,36 @@ Schema tips:
 | `storage`              | The tool's private data folder: `read`, `write` (atomic), `remove`, `list`.                   |
 | `conversation`         | Read-only conversation search and retrieval, only for tools that declare `conversation:read`. |
 | `executionId`, `now()` | This call's id and the current time.                                                          |
+| `showCard(card)`       | Shows the user a [card](#cards) above the answer.                                             |
 | `log(message, fields)` | The server log, under the tool's name. Never log secrets or user content.                     |
 
 ### Turn context (optional)
 
 A tool may define `turnContext({ userMessage }, context)` to add a short note in front of the model on each new turn, such as Memory's matching memories. Atlas gives each tool 1.5 seconds, wraps notes in `<tool_context tool="<id>">` inside `<retrieved_context>`, and caps the total at `toolContextMaxChars` (default 1,500). Keep it cheap: no model calls, no network round trips if avoidable.
+
+## Cards
+
+A card shows a result as a designed panel in the conversation, between the tool's row and Atlas's answer, and stays there. Sports shows one for a game's score. An action shows one by calling `context.showCard(...)`:
+
+```ts
+run: async ({ team }, context) => {
+  const game = await findGame(team);
+  context.showCard({ type: "game_score", league: "NFL" /* … */ });
+  return { score: "27-10" };
+};
+```
+
+The model still gets the action's result and still answers. Say in the action's description that it shows a card, so the model picks it when the user wants to see one thing, not for background lookups. If the action fails, or the card does not fit its schema or takes more than 6 KB, only the card is dropped, with a warning in the server log.
+
+A card is a snapshot stored with the conversation, so put what it needs in it, including when it was true (`asOf`). Clients fetch images by `https` address and never call the tool.
+
+To add a kind of card, such as weather:
+
+1. Add its schema to `packages/contracts/src/atlasCards.ts`, with its own `type`, and add it to the `AtlasCard` union. Bound every string and array. Never change or remove fields once cards of that type are stored; add optional ones.
+2. Add its component to `apps/web/src/components/chat/cards/` and to `CARDS` in `AtlasCard.tsx`, which does not type-check until every type has one. `GameScoreCard.tsx` is the example. Check it at phone width.
+3. Wrap its words for translation ([14_i18n.md](../docs/internals/14_i18n.md)).
+
+Nothing else changes: the server, storage, history and turn folding handle every card the same way.
 
 ## Icons
 
@@ -196,12 +223,11 @@ config: {
 },
 ```
 
-- Values come only from environment variables of the Atlas server. Set them in the service's environment, for example with `systemctl --user edit atlas`:
+- Values come only from environment variables of the Atlas server. The service reads them from `~/.atlas/.env` ([install guide](../docs/user/install.md#keys-for-tools)):
 
   ```ini
-  [Service]
-  Environment=HOME_ASSISTANT_URL=http://homeassistant.local:8123
-  Environment=HOME_ASSISTANT_TOKEN=paste-the-token-here
+  HOME_ASSISTANT_URL=http://homeassistant.local:8123
+  HOME_ASSISTANT_TOKEN=paste-the-token-here
   ```
 
   then `systemctl --user restart atlas`.
@@ -260,6 +286,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 - Memory: `memory/README.md`, `memory/tool.ts`, `memory/store.ts`
 - History: `history/README.md`, `history/tool.ts`
 - Web (native): `web/README.md`, `web/tool.ts`
+- Sports (REST API and cards): `sports/README.md`, `sports/tool.ts`
 - The SDK: `sdk.ts`
 - Atlas Core: `apps/server/src/atlas/tools/` (loading, execution, storage, conversation reader) and `apps/server/src/mcp/AtlasToolsMcp.ts` (MCP serving)
 - Design constraints: `docs/internals/18_atlas.md`

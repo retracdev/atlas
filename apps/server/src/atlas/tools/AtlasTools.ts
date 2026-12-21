@@ -9,10 +9,12 @@ import type {
   AtlasToolStorage,
 } from "@atlas/tools/sdk";
 import {
+  ATLAS_CARD_OUTPUT_KEY,
   ATLAS_NATIVE_TOOL_ACTIONS,
   ATLAS_TOOL_ACTION_ID_PATTERN,
   ATLAS_TOOL_ICON_ROUTE_PREFIX,
   ATLAS_TOOL_ID_PATTERN,
+  AtlasCard,
   AtlasToolAccess,
   atlasToolMcpName,
   type AtlasToolSummary,
@@ -43,6 +45,10 @@ const MAX_TIMEOUT_MS = 10 * 60_000;
 const TURN_CONTEXT_TIMEOUT_MS = 1_500;
 const MAX_ICON_BYTES = 1024 * 1024;
 const MAX_RESULT_CHARS = 100_000;
+// Clients read a card out of a result only up to 16 KB, and keep at most 8 KB of it; see
+// `compactDynamicToolOutput`.
+const MAX_CARD_BYTES = 6_000;
+const MAX_CARD_RESULT_BYTES = 16_000;
 const ICON_TYPES: Readonly<Record<string, string>> = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
@@ -66,6 +72,7 @@ const threw = (cause: unknown) => new AtlasToolThrew({ cause });
 const UnknownJson = Schema.fromJsonString(Schema.Unknown);
 const encodeJson = Schema.encodeEffect(UnknownJson);
 const decodeJson = Schema.decodeEffect(UnknownJson);
+const encodeCard = Schema.encodeUnknownEffect(AtlasCard);
 
 export type AtlasToolExecutionStatus = "running" | "completed" | "failed" | "cancelled";
 
@@ -444,6 +451,7 @@ export const make = Effect.gen(function* () {
     signal: AbortSignal,
     executionId: string,
     clock: Clock.Clock,
+    showCard: AtlasToolContext["showCard"] = () => undefined,
   ): AtlasToolContext => ({
     signal,
     config: tool.config,
@@ -452,6 +460,7 @@ export const make = Effect.gen(function* () {
     executionId,
     // oxlint-disable-next-line effecttsgo/global-date -- tools are plain Promise code and take a Date.
     now: () => new Date(clock.currentTimeMillisUnsafe()),
+    showCard,
     log: (message, fields) => {
       runFork(
         Effect.logInfo(tool.redact(message), fields ?? {}).pipe(
@@ -485,6 +494,35 @@ export const make = Effect.gen(function* () {
       Effect.as(failure("internal_error", `${tool.definition.displayName} failed unexpectedly.`)),
     );
   };
+
+  /** Adds the card an action showed to its result, or leaves the result alone. */
+  const withCard = Effect.fn("AtlasTools.withCard")(function* (
+    tool: RuntimeAtlasTool,
+    actionId: string,
+    card: unknown,
+    result: unknown,
+  ) {
+    if (card === undefined || !isRecord(result)) return result;
+    return yield* Effect.gen(function* () {
+      const encodedCard = yield* encodeCard(card);
+      const merged = { ...result, [ATLAS_CARD_OUTPUT_KEY]: encodedCard };
+      const cardBytes = Buffer.byteLength(yield* encodeJson(encodedCard));
+      const mergedBytes = Buffer.byteLength(yield* encodeJson(merged));
+      if (cardBytes > MAX_CARD_BYTES || mergedBytes > MAX_CARD_RESULT_BYTES) {
+        yield* Effect.logWarning(
+          `Atlas Tools: ${tool.id}.${actionId} showed a card that is too large (${cardBytes} of ${mergedBytes} bytes)`,
+        );
+        return result;
+      }
+      return merged;
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning(`Atlas Tools: ${tool.id}.${actionId} showed an invalid card`, {
+          issue: tool.redact(describeSchemaError(error)),
+        }).pipe(Effect.as(result)),
+      ),
+    );
+  });
 
   const execute = Effect.fn("AtlasTools.execute")(function* (execution: AtlasToolExecution) {
     yield* Effect.annotateCurrentSpan({
@@ -544,9 +582,13 @@ export const make = Effect.gen(function* () {
     yield* publish("running");
 
     const timeoutMs = timeoutOf(tool.definition, action.definition);
+    let card: unknown;
+    const showCard = (shown: unknown) => {
+      card = shown;
+    };
     return yield* Effect.tryPromise({
       try: (signal): Promise<unknown> =>
-        action.definition.run(input, contextFor(tool, signal, executionId, clock)),
+        action.definition.run(input, contextFor(tool, signal, executionId, clock, showCard)),
       catch: threw,
     }).pipe(
       Effect.catchTags({
@@ -565,6 +607,7 @@ export const make = Effect.gen(function* () {
       }),
       Effect.flatMap((value) =>
         action.encodeOutput(value).pipe(
+          Effect.flatMap((encoded) => withCard(tool, action.id, card, encoded)),
           Effect.flatMap((encoded) => encodeJson(encoded ?? null)),
           Effect.tapError((error) =>
             Effect.logWarning(`Atlas Tools: ${tool.id}.${action.id} returned an invalid result`, {

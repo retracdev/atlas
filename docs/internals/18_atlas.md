@@ -106,5 +106,10 @@ narrow: no `_` in a tool id, or names become ambiguous.
   and `resolveNativeAtlasToolCall` maps those items to a tool. Keep provider knowledge in the adapter
   and identity in the folder; a new native tool also needs an entry in `ATLAS_NATIVE_TOOL_ACTIONS`.
   Disabling one hides its identity but cannot take the ability away from the provider.
+- **Cards travel in the result.** A tool's card is merged into its MCP result under `atlasCard`, since
+  that is the one thing every provider hands back unchanged. Two places drop tool output on purpose and
+  must keep letting it through: `compactDynamicToolOutput`, which strips results for the wire and reads
+  only the first 16 KB, and `isInlineWorkOutput`, which marks items that history pages may not defer.
+  Only Atlas Tool calls may show a card, so another MCP server cannot imitate one.
 - **Loaded once.** Tools, their config and `disabledTools` are read at startup; changing them needs a
   restart. Settings that shape each turn (`toolContextMaxChars`) are read per turn.

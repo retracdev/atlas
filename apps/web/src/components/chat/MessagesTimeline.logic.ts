@@ -65,6 +65,7 @@ import {
 } from "../../session-logic";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import {
+  type AtlasCard,
   type AtlasSource,
   idleCompactionOf,
   isCompactionCommandMessage,
@@ -109,6 +110,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "html-render" ||
     entry.kind === "home-widget" ||
     entry.kind === "atlas-tool" ||
+    entry.kind === "atlas-card" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -777,6 +779,12 @@ type MessagesTimelineRowContent =
       calls: ReadonlyArray<AtlasToolRowCall>;
     }
   | {
+      kind: "atlas-card";
+      id: string;
+      createdAt: string;
+      card: AtlasCard;
+    }
+  | {
       kind: "mcp-app";
       id: string;
       createdAt: string;
@@ -991,6 +999,7 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
       entry.kind === "home-widget" ||
+      entry.kind === "atlas-card" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -2032,7 +2041,10 @@ export function deriveMessagesTimelineRows(
   const timelineEntries = timelineRowEntries(input);
   const embeddedResultRunIds = new Set<RunId>();
   for (const entry of timelineEntries) {
-    if ((entry.kind === "html-render" || entry.kind === "mcp-app") && entry.runId !== null) {
+    if (
+      (entry.kind === "html-render" || entry.kind === "atlas-card" || entry.kind === "mcp-app") &&
+      entry.runId !== null
+    ) {
       embeddedResultRunIds.add(entry.runId);
     }
   }
@@ -2797,6 +2809,17 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "atlas-card") {
+      nextRows.push({
+        kind: "atlas-card",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        card: timelineEntry.card,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "home-widget") {
       nextRows.push({
         kind: "home-widget",
@@ -3500,6 +3523,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.calls.length === bt.calls.length &&
         a.calls.every((call, index) => shallow(call, bt.calls[index]))
       );
+    }
+
+    case "atlas-card": {
+      const bc = b as typeof a;
+      return a.createdAt === bc.createdAt && Equal.equals(a.card, bc.card);
     }
 
     case "mcp-app": {

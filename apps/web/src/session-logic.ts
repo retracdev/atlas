@@ -15,6 +15,7 @@ import {
   type ToolActivityIcon,
   type ToolActivitySource,
   type ThreadId,
+  type AtlasCard,
   isAtlasMessageToolCall,
   type TurnItemId,
   type OrchestrationV2RunStatus,
@@ -28,6 +29,7 @@ import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import { resolveAtlasToolCall, resolveNativeAtlasToolCall } from "@t3tools/shared/atlasToolCall";
 import {
   compactDynamicToolOutput,
+  atlasCardFromToolItem,
   homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
@@ -176,6 +178,13 @@ export type TimelineEntry = (
       readonly status: AtlasToolActivityStatus;
       readonly input: unknown;
       readonly output: unknown;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "atlas-card";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly card: AtlasCard;
     }
   | {
       readonly id: string;
@@ -872,6 +881,21 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         output,
         ...attemptMetadata,
       });
+      const card =
+        item.type === "dynamic_tool" && item.status === "completed"
+          ? atlasCardFromToolItem(item)
+          : undefined;
+      if (card !== undefined) {
+        entries.push({
+          id: `atlas-card:${item.id}`,
+          kind: "atlas-card",
+          createdAt,
+          historyOrdinal: item.ordinal,
+          runId: item.runId,
+          card,
+          ...attemptMetadata,
+        });
+      }
       continue;
     }
 

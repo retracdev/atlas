@@ -4,6 +4,7 @@ import { assert, it } from "@effect/vitest";
 import { ATLAS_THREAD_ID } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -36,6 +37,19 @@ export default ({ Schema }) => ({
       input: Schema.Struct({ text: Schema.String.check(Schema.isMaxLength(10)) }),
       output: Schema.Struct({ text: Schema.String, token: Schema.optional(Schema.String) }),
       run: async (input, context) => ({ text: input.text, token: context.config.token }),
+    },
+    card: {
+      displayName: "Card", description: "Card.", access: "read",
+      input: Schema.Struct({ league: Schema.String }), output: Schema.Struct({ ok: Schema.Boolean }),
+      run: async (input, context) => {
+        const team = { name: "Kansas City Chiefs", shortName: "Chiefs", score: 27 };
+        context.showCard({
+          type: "game_score", league: input.league, state: "final", status: "Final",
+          startsAt: "2026-12-20T18:00:00.000Z", asOf: "2026-12-20T22:00:00.000Z",
+          teams: [team, team], periods: [],
+        });
+        return { ok: true };
+      },
     },
     reject: {
       displayName: "Reject", description: "Reject.", access: "read",
@@ -229,6 +243,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
         text: "hi",
         token: "[redacted]",
       });
+      const shown = yield* call("card", { league: "NFL" });
+      assert.strictEqual(compactDynamicToolOutput(shown)?.atlasCard?.league, "NFL");
+      assert.deepStrictEqual(
+        yield* call("card", { league: "x".repeat(200) }),
+        { ok: true },
+        "a card Atlas cannot draw costs only the card",
+      );
       const invalid = yield* failureOf(call("echo", { text: "far too long" }));
       assert.strictEqual(invalid.code, "invalid_input");
       assert.deepStrictEqual(yield* failureOf(call("reject")), {
@@ -326,7 +347,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const first = yield* loadTools({ dataDir });
       assert.deepStrictEqual(
         first.catalog.map((tool) => tool.id),
-        ["history", "memory", "web"],
+        ["history", "memory", "sports", "web"],
       );
       const memory = (tools: typeof first, actionId: string, input: unknown) =>
         callTool(tools, "memory")(actionId, input);

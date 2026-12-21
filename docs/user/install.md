@@ -71,6 +71,7 @@ Description=Atlas
 WorkingDirectory=%h/atlas
 ExecStart=%h/.local/share/vite-plus/bin/vp env exec node apps/server/dist/bin.mjs serve --base-dir %h/.atlas --lan %h
 Environment=DO_NOT_TRACK=1
+EnvironmentFile=-%h/.atlas/.env
 Restart=on-failure
 RestartSec=5
 
@@ -89,6 +90,18 @@ journalctl --user -u atlas.service -f
 The log shows the first pairing URL. Mint more with the `pair` command above.
 
 Don't use `t3 up`, `t3 service install`, or `t3 update`. They install and update T3 Code from npm, which would replace Atlas with upstream T3 Code.
+
+## Keys for tools
+
+Tools that use other services, such as Sports, read their keys from `~/.atlas/.env`. Put one `NAME=value` on each line, keep the file private, and restart Atlas:
+
+```sh
+nano ~/.atlas/.env
+chmod 600 ~/.atlas/.env
+systemctl --user restart atlas.service
+```
+
+Each tool's README in [`/tools`](../../tools/README.md) lists the names it reads. A tool whose key is missing stays off, and the log says which name it needs.
 
 ## Update
 

@@ -1,9 +1,14 @@
 import {
+  ATLAS_CARD_OUTPUT_KEY,
+  AtlasCard,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
+import { resolveAtlasToolCall } from "./atlasToolCall.ts";
 import {
   HTML_RENDER_TOOL_NAME,
   readHtmlRenderReference,
@@ -31,6 +36,7 @@ const MAX_CONTENT_BLOCKS = 32;
 const MAX_ENVELOPE_DEPTH = 4;
 const MAX_ENVELOPE_NODES = 128;
 const encoder = new TextEncoder();
+const decodeAtlasCard = Schema.decodeUnknownOption(AtlasCard);
 const NON_ASCII = /[\u0080-\uffff]/;
 const JSON_ENVELOPE_START = /^[\t\n\r ]*[{["]/;
 // Antigravity's terminal tool prefixes an `acp-mcp-call` result's stdout with timestamps and exit status.
@@ -66,6 +72,7 @@ interface CompactToolOutput {
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
   homeWidgetId?: string;
+  [ATLAS_CARD_OUTPUT_KEY]?: AtlasCard;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -202,6 +209,10 @@ export function compactDynamicToolOutput(
       Predicate.isObject(data.widget) ? data.widget.id : data.homeWidgetId,
     );
     if (homeWidgetId !== undefined) output.homeWidgetId = homeWidgetId;
+    if (data[ATLAS_CARD_OUTPUT_KEY] !== undefined) {
+      const card = Option.getOrUndefined(decodeAtlasCard(data[ATLAS_CARD_OUTPUT_KEY]));
+      if (card !== undefined) output[ATLAS_CARD_OUTPUT_KEY] = card;
+    }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
@@ -481,4 +492,14 @@ export function homeWidgetIdFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.homeWidgetId;
+}
+
+/** The card an Atlas Tool's result shows. Only Atlas Tools may show one. */
+export function atlasCardFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): AtlasCard | undefined {
+  if (item.output == null || resolveAtlasToolCall(item.toolName) === null) return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.[ATLAS_CARD_OUTPUT_KEY];
 }

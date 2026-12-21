@@ -51,6 +51,12 @@ Memories are plain Markdown files in `~/.atlas/atlas/tools/memory/`, one per mem
 
 Atlas can search the whole conversation and read earlier messages in full, so it can find what you discussed weeks ago even though it only sees the last few messages by default.
 
+### Sports
+
+Ask about scores, schedules, standings, team records, or how two teams have done against each other, in football, basketball, baseball, hockey, and soccer. When you ask about one game, Atlas shows its score on a card above the answer. A card shows the game as it was when you asked; ask again for a newer score. Times are always Denver time.
+
+Sports needs an [API-Sports](https://api-sports.io) key, set as `API_SPORTS_KEY` ([Keys for tools](./install.md#keys-for-tools)). Their free plan covers games from about yesterday to tomorrow and the history between two teams, but not this season's standings, records, or full schedules. Atlas looks those up on the web instead.
+
 ## Switching models
 
 Pick a different model or reasoning effort in the composer at any time. The next message runs on it, in the same conversation, with the same recent messages.
@@ -77,6 +83,6 @@ Atlas keeps its own files in the `atlas` folder inside the server's data directo
 - `toolContextMaxChars` (0–8000): the most text tools may add in front of each message, such as matching memories. `0` turns it off.
 - `disabledTools`: tool ids to switch off, for example `["history"]`. This one needs a server restart. Listing `web` only hides it; the model keeps its own web access.
 
-Tools that connect to other services read their keys and addresses from the server's environment variables; each tool's README in [`/tools`](../../tools/README.md) lists them. Set them for the service with `systemctl --user edit atlas` and restart it.
+Tools that connect to other services read their keys and addresses from the server's environment variables; see [Keys for tools](./install.md#keys-for-tools).
 
 If the file can't be read or a value is out of range, Atlas uses the defaults and the server log says why.

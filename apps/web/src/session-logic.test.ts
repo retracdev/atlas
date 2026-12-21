@@ -1320,6 +1320,45 @@ describe("HTML renders in the timeline", () => {
     expect(statusOf(call("interrupted"))).toBe("cancelled");
   });
 
+  it("keeps an Atlas Tool's card above the answer once its turn folds", () => {
+    const team = { name: "Kansas City Chiefs", shortName: "Chiefs", score: 27 };
+    const atlasCard = {
+      type: "game_score",
+      league: "NFL",
+      state: "final",
+      status: "Final",
+      startsAt: "2026-12-20T18:00:00.000Z",
+      asOf: "2026-12-20T22:00:00.000Z",
+      teams: [{ ...team, name: "Baltimore Ravens", shortName: "Ravens", score: 10 }, team],
+      periods: [{ label: "1", scores: [7, 3] }],
+    };
+    const cardsOf = (toolName: string, card: unknown) =>
+      turn({
+        ...base("render", 2),
+        type: "dynamic_tool",
+        toolName,
+        input: {},
+        output: { content: [{ type: "text", text: JSON.stringify({ atlasCard: card }) }] },
+      });
+    const entries = cardsOf("mcp__t3-code__atlas_sports_score", atlasCard);
+    expect(entries.find((entry) => entry.kind === "atlas-card")).toMatchObject({
+      card: atlasCard,
+    });
+    expect(rowsFor(entries, false)).toEqual([
+      "message",
+      "turn-fold",
+      "atlas-tool",
+      "atlas-card",
+      "message",
+    ]);
+    const kinds = (toolName: string, card: unknown) =>
+      cardsOf(toolName, card).map((entry) => entry.kind);
+    expect(kinds("mcp__t3-code__atlas_sports_score", { type: "unknown" })).not.toContain(
+      "atlas-card",
+    );
+    expect(kinds("mcp__other__get_score", atlasCard)).not.toContain("atlas-card");
+  });
+
   it("shows provider web calls as the Web tool and lists the answer's sources once each", () => {
     const search = (id: string, second: number, action: "search" | "open") =>
       visible({

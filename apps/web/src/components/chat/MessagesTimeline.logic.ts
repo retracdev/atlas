@@ -766,10 +766,9 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       toolId: string;
-      actionId: string;
       status: AtlasToolActivityStatus;
-      input: unknown;
-      output: unknown;
+      /** Neighbouring calls of one tool that ended the same way share a row, oldest first. */
+      calls: ReadonlyArray<AtlasToolRowCall>;
     }
   | {
       kind: "mcp-app";
@@ -780,6 +779,13 @@ type MessagesTimelineRowContent =
       revision: string;
       mcpApp: McpAppReference;
     };
+
+export interface AtlasToolRowCall {
+  readonly id: string;
+  readonly actionId: string;
+  readonly input: unknown;
+  readonly output: unknown;
+}
 
 export interface StableMessagesTimelineRowsState {
   byId: ReadonlyMap<string, number>;
@@ -2732,16 +2738,33 @@ export function deriveMessagesTimelineRows(
     }
 
     if (timelineEntry.kind === "atlas-tool") {
+      const call: AtlasToolRowCall = {
+        id: timelineEntry.id,
+        actionId: timelineEntry.actionId,
+        input: timelineEntry.input,
+        output: timelineEntry.output,
+      };
+      const previous = nextRows.at(-1);
+      if (
+        previous?.kind === "atlas-tool" &&
+        previous.toolId === timelineEntry.toolId &&
+        previous.status === timelineEntry.status
+      ) {
+        nextRows[nextRows.length - 1] = {
+          ...previous,
+          historyEndOrdinal: timelineEntry.historyOrdinal,
+          calls: [...previous.calls, call],
+        };
+        continue;
+      }
       nextRows.push({
         kind: "atlas-tool",
         id: timelineEntry.id,
         historyEndOrdinal: timelineEntry.historyOrdinal,
         createdAt: timelineEntry.createdAt,
         toolId: timelineEntry.toolId,
-        actionId: timelineEntry.actionId,
         status: timelineEntry.status,
-        input: timelineEntry.input,
-        output: timelineEntry.output,
+        calls: [call],
       });
       continue;
     }
@@ -3440,10 +3463,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.createdAt === bt.createdAt &&
         a.toolId === bt.toolId &&
-        a.actionId === bt.actionId &&
         a.status === bt.status &&
-        a.input === bt.input &&
-        a.output === bt.output
+        a.calls.length === bt.calls.length &&
+        a.calls.every((call, index) => shallow(call, bt.calls[index]))
       );
     }
 

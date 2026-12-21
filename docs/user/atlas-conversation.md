@@ -21,7 +21,7 @@ While Atlas is working on a message, its tool calls and their results stay in th
 
 ## Tools
 
-Atlas has tools it uses on its own when they help. Each use appears in the conversation as the tool's icon and name, the action ("Memory · Save"), and whether it is running, done, failed or cancelled. Tap one to see exactly what Atlas sent and what came back.
+Atlas has tools it uses on its own when they help. Each use appears in the conversation as the tool's icon and name, the action ("Memory · Save"), and whether it is running, done, failed or cancelled. Tap one to see exactly what Atlas sent and what came back. When Atlas uses the same tool several times in a row with the same outcome, those uses stack into one row with a count on the icon; a failed one always gets its own row. Tap the stack to see each use.
 
 ### Memory
 

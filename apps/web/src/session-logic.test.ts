@@ -1319,6 +1319,47 @@ describe("HTML renders in the timeline", () => {
     expect(statusOf(call("interrupted"))).toBe("cancelled");
   });
 
+  it("stacks neighbouring Atlas Tool calls only for one tool with one outcome", () => {
+    const calls = [
+      ["history_search", "completed"],
+      ["history_retrieve", "completed"],
+      ["history_retrieve", "failed"],
+      ["history_retrieve", "completed"],
+      ["memory_search", "completed"],
+      ["memory_save", "completed"],
+    ] as const;
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: calls.map(([name, status], index) =>
+          visible({
+            ...base(`call-${index}`, index + 1),
+            status,
+            type: "dynamic_tool",
+            toolName: `mcp__t3-code__atlas_${name}`,
+            input: {},
+          }),
+        ),
+        optimisticMessages: [],
+      }),
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+    expect(
+      rows.flatMap((row) =>
+        row.kind === "atlas-tool"
+          ? [[row.toolId, row.status, row.calls.map((call) => call.actionId)]]
+          : [],
+      ),
+    ).toEqual([
+      ["history", "completed", ["search", "retrieve"]],
+      ["history", "failed", ["retrieve"]],
+      ["history", "completed", ["retrieve"]],
+      ["memory", "completed", ["search", "save"]],
+    ]);
+  });
+
   it("hosts a captured MCP app after its tool row, from any provider's tool", () => {
     const mcpApp = {
       attachmentId: "render-thread-app-html",

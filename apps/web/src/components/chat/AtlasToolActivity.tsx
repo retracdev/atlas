@@ -14,6 +14,7 @@ import type { AtlasToolActivityStatus } from "../../session-logic";
 import { usePreparedConnection } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import type { AtlasToolRowCall } from "./MessagesTimeline.logic";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
 // A superellipse (n = 5) in a 100×100 box; masks each tool's own square icon into a squircle.
@@ -146,7 +147,7 @@ function RawDetails({ input, output }: { readonly input: unknown; readonly outpu
 }
 
 /** Resolves a tool's names and icon URL from its server's catalog. */
-function useAtlasToolPresentation(toolId: string, actionId: string) {
+function useAtlasToolPresentation(toolId: string) {
   const ctx = use(TimelineRowCtx);
   const environmentId = ctx.threadRef?.environmentId ?? null;
   const serverConfigs = useServerConfigs();
@@ -155,7 +156,6 @@ function useAtlasToolPresentation(toolId: string, actionId: string) {
     environmentId === null
       ? undefined
       : serverConfigs.get(environmentId)?.atlasTools?.find((candidate) => candidate.id === toolId);
-  const action = tool?.actions.find((candidate) => candidate.id === actionId);
   const httpBaseUrl = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
   let iconUrl: string | null = null;
   if (tool !== undefined && httpBaseUrl !== null) {
@@ -167,29 +167,68 @@ function useAtlasToolPresentation(toolId: string, actionId: string) {
   }
   return {
     toolName: tool?.displayName ?? capitalize(toolId),
-    actionName: action?.displayName ?? capitalize(actionId),
+    actionName: (actionId: string) =>
+      tool?.actions.find((candidate) => candidate.id === actionId)?.displayName ??
+      capitalize(actionId),
     iconUrl,
   };
 }
 
-/** One Atlas Tool call in the conversation, in the order it ran. */
+/** One call inside an opened stack. */
+function StackedCall({
+  call,
+  actionName,
+}: {
+  readonly call: AtlasToolRowCall;
+  readonly actionName: string;
+}) {
+  return (
+    <Collapsible className="min-w-0">
+      <CollapsibleTrigger className="group/atlas-call flex w-full min-w-0 items-center gap-2 rounded-lg py-1.5 text-left text-muted-foreground text-sm">
+        <span className="min-w-0 truncate">{actionName}</span>
+        <ChevronRightIcon
+          aria-hidden
+          className="ml-auto size-3.5 shrink-0 transition-transform group-data-panel-open/atlas-call:rotate-90 motion-reduce:transition-none"
+        />
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <RawDetails input={call.input} output={call.output} />
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+/** Atlas Tool calls in the order they ran; a stack of them carries its count on the icon. */
 export function AtlasToolActivityTimelineRow({
   row,
 }: {
   readonly row: Extract<TimelineRow, { kind: "atlas-tool" }>;
 }) {
   const gt = useGT();
-  const { toolName, actionName, iconUrl } = useAtlasToolPresentation(row.toolId, row.actionId);
+  const presentation = useAtlasToolPresentation(row.toolId);
+  const { toolName, iconUrl } = presentation;
+  const count = row.calls.length;
+  const actionNames = [
+    ...new Set(row.calls.map((call) => presentation.actionName(call.actionId))),
+  ].join(", ");
+  const actionName = count > 1 ? `${actionNames} ×${count}` : actionNames;
   return (
     <Collapsible className="mx-1 min-w-0">
       <CollapsibleTrigger
         className="group/atlas-tool flex w-full min-w-0 items-center gap-2.5 rounded-lg py-1 text-left text-sm"
         aria-label={gt`Show details of ${{ toolName }} · ${{ actionName }}`}
       >
-        <AtlasToolIcon src={iconUrl} label={toolName} className="size-6" />
+        <span className="relative shrink-0">
+          <AtlasToolIcon src={iconUrl} label={toolName} className="size-6" />
+          {count > 1 ? (
+            <span className="-top-1.5 -right-1.5 absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-3xs text-primary-foreground tabular-nums leading-none ring-2 ring-background">
+              {count}
+            </span>
+          ) : null}
+        </span>
         <span className="min-w-0 truncate">
           <span className="font-medium">{toolName}</span>
-          <span className="text-muted-foreground"> · {actionName}</span>
+          <span className="text-muted-foreground"> · {actionNames}</span>
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs">
           <StatusMark status={row.status} />
@@ -200,7 +239,19 @@ export function AtlasToolActivityTimelineRow({
         </span>
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <RawDetails input={row.input} output={row.output} />
+        {count === 1 ? (
+          <RawDetails input={row.calls[0]?.input} output={row.calls[0]?.output} />
+        ) : (
+          <div className="mt-0.5 pl-8.5">
+            {row.calls.map((call) => (
+              <StackedCall
+                key={call.id}
+                call={call}
+                actionName={presentation.actionName(call.actionId)}
+              />
+            ))}
+          </div>
+        )}
       </CollapsiblePanel>
     </Collapsible>
   );

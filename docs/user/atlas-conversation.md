@@ -1,6 +1,16 @@
 # Your conversation with Atlas
 
-Atlas has one conversation. Opening Atlas, from any browser or phone, takes you straight to it, and every message you send continues it. There are no threads or projects to create or pick.
+Atlas has one conversation. Opening Atlas, from any browser or phone, takes you straight to it, and every message you send continues it. There are no threads or projects to create or pick, and it cannot be forked.
+
+## Sending messages while Atlas works
+
+Keep typing whenever you like. A message you send while Atlas is working reaches it between steps: it sees the message, keeps going, and works it in or answers you on the way. It only changes course if you ask it to. Until Atlas has seen a message, it says "Not read yet". To end the work entirely, use Stop.
+
+With Claude and Codex models Atlas reads new messages mid-task. Other providers cannot, so there Atlas reads them as soon as it finishes.
+
+## Reactions
+
+Atlas can put an emoji on your message, on its own or together with a reply. You can react to anything Atlas says: hover over the message (or look below it on a phone), choose the smiley, and pick an emoji. Pick the same one again to remove it. Atlas sees your reaction, but it does not stop its work or start a new reply because of it.
 
 ## History
 
@@ -17,7 +27,7 @@ Atlas does not reread the whole conversation for every message. Each message you
 
 Anything older is outside Atlas's immediate view, even though it is still in your history. Atlas can look it up with its History tool when you refer to something from further back, and it is told not to claim it remembers things it has not looked up.
 
-While Atlas is working on a message, its tool calls and their results stay in that session until it finishes, and a message you send to steer it joins the same session.
+While Atlas is working on a message, its tool calls and their results stay in that session until it finishes, and a message you send meanwhile joins the same session.
 
 ## Tools
 

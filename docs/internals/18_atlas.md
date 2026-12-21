@@ -9,7 +9,8 @@ holds the details.
 The conversation is the thread `ATLAS_THREAD_ID` from
 [`packages/contracts/src/atlas.ts`](../../packages/contracts/src/atlas.ts). The server creates it at
 startup, in a project rooted at `<base dir>/atlas/workspace`, and clients open it by that id without
-a lookup. The orchestrator refuses to delete, archive, or move it, and settling it is a no-op, so no
+a lookup. The orchestrator refuses to delete, archive, move, or fork it (side chats, which are forks
+underneath, stay allowed; startup deletes forks made before that rule), and settling it is a no-op, so no
 client control or agent tool can lose the history. Other threads still exist internally (subagents,
 scheduled-task side runs) and stay reachable by link.
 
@@ -31,6 +32,27 @@ provider shares, which keeps the identity provider-independent.
 Exceptions keep in-flight work whole: steering or restarting a running turn, and continuations of a
 turn cut short (server restart, usage limit, manual continue) resume that turn's session instead of
 starting fresh. Those sessions already received the Atlas context on their first prompt.
+
+## Messages while Atlas works
+
+There is no steer-or-queue choice in Atlas. A user message sent during a turn joins that turn through
+the provider's active steering, which the model reads between steps without losing the running tool.
+The orchestrator decides this for every Atlas send, whatever the client asked for, and never restarts
+a turn for one. When the provider cannot take the message as is (no steering, steering that
+interrupts tools, another provider instance, a waiting run), it becomes the next turn instead.
+
+## Reactions
+
+A reaction is one emoji stored on the turn item it is about, so it follows the item through the
+projection, the wire and history. On a user message it is Atlas's; on anything Atlas said it is the
+user's. Providers restate finished items and do not know about reactions, so event ingestion carries
+an existing one over.
+
+- Atlas reacts with the MCP tool `atlas_message_react`. The name parses like an Atlas Tool so every
+  provider's prefix works, but it is part of the conversation: clients drop its tool row and it is
+  not listed in `<atlas_tools>`. It targets the newest message the running turn has read.
+- The user's reaction never starts a turn. A running turn gets a one-line steer that is not stored as
+  a message, best effort; otherwise the next turn's window shows it.
 
 ## History storage
 

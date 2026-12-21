@@ -1030,6 +1030,11 @@ export interface ProjectionStoreV2Shape {
     threadId: ThreadId,
     runIds?: ReadonlyArray<RunId>,
   ) => Effect.Effect<ReadonlyArray<ProviderSwitchHistoryItem>, ProjectionStoreV2Error>;
+  /** The items of `runIds` that carry a reaction, oldest first. */
+  readonly listReactedTurnItems: (
+    threadId: ThreadId,
+    runIds: ReadonlyArray<RunId>,
+  ) => Effect.Effect<ReadonlyArray<OrchestrationV2TurnItem>, ProjectionStoreV2Error>;
   /** One page of a thread's items in `runIds`, newest first; `null` selects imported rows. */
   readonly getTurnItemTail: (
     threadId: ThreadId,
@@ -8026,6 +8031,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         effect.pipe(Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause }))),
     );
 
+    const listReactedTurnItems: ProjectionStoreV2Shape["listReactedTurnItems"] = Effect.fn(
+      "ProjectionStore.listReactedTurnItems",
+    )(
+      function* (threadId, runIds) {
+        if (runIds.length === 0) return [];
+        const rows = yield* sql<PayloadRow>`
+          SELECT payload_json FROM orchestration_v2_projection_turn_items
+          WHERE thread_id = ${threadId}
+            AND run_id IN (SELECT value FROM json_each(${encodeIdList(runIds)}))
+            AND type IN ('user_message', 'assistant_message', 'dynamic_tool')
+            AND json_extract(payload_json, '$.reaction') IS NOT NULL
+          ORDER BY ordinal, turn_item_id
+        `;
+        return yield* decodeRows(decodeTurnItemPayload, threadId)(rows);
+      },
+      (effect, threadId, _runIds) =>
+        effect.pipe(Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause }))),
+    );
+
     const getInheritedBackgroundTurnItems: ProjectionStoreV2Shape["getInheritedBackgroundTurnItems"] =
       Effect.fn("ProjectionStore.getInheritedBackgroundTurnItems")(
         function* (input) {
@@ -13992,6 +14016,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getTurnStartHistory: readOnReader(getTurnStartHistory),
       getNodeErrorItems: readOnReader(getNodeErrorItems),
       getProviderSwitchHistory: readOnReader(getProviderSwitchHistory),
+      listReactedTurnItems: readOnReader(listReactedTurnItems),
       getTurnItemTail: readOnReader(getTurnItemTail),
       getInheritedBackgroundTurnItems: readOnReader(getInheritedBackgroundTurnItems),
       getRuntimeRecoveryProjection: readOnReader(getRuntimeRecoveryProjection),

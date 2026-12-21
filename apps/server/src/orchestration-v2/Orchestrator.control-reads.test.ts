@@ -2,6 +2,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
 import {
+  ATLAS_THREAD_ID,
   CommandId,
   MessageId,
   EventId,
@@ -3684,4 +3685,130 @@ it.effect(
       assert.deepEqual(warnings, []);
     }).pipe(Effect.provide(layer));
   },
+);
+
+it.effect("Atlas takes messages into its running turn, holds reactions, and refuses forks", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ATLAS_THREAD_ID;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("atlas-chat:create"),
+      threadId,
+      projectId: ProjectId.make("project:atlas-chat"),
+      title: "Atlas",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const send = (name: string) =>
+      orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`atlas-chat:${name}`),
+        threadId,
+        messageId: MessageId.make(`message:atlas-chat:${name}`),
+        text: name,
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        deliveryIntent: "auto",
+        dispatchMode: { type: "start_immediately" },
+      });
+    const item = (name: string) =>
+      projections
+        .getThreadProjection(threadId)
+        .pipe(
+          Effect.map((projection) =>
+            projection.turnItems.find(
+              (candidate) =>
+                candidate.type === "user_message" &&
+                candidate.messageId === `message:atlas-chat:${name}`,
+            ),
+          ),
+        );
+    yield* send("first");
+    yield* send("second");
+    const { runs } = yield* projections.getThreadProjection(threadId);
+    assert.equal(
+      runs[1]?.steerWhenReadyRunId,
+      runs[0]!.id,
+      "a message sent while Atlas works joins that turn once it can read it",
+    );
+    assert.isUndefined(runs[1]?.freshContext);
+
+    yield* orchestrator.dispatch({
+      type: "user-message.react",
+      commandId: CommandId.make("atlas-chat:agent-react"),
+      threadId,
+      emoji: "\u2764",
+    });
+    assert.equal((yield* item("first"))?.reaction, "\u2764\uFE0F");
+    assert.isUndefined((yield* item("second"))?.reaction, "Atlas has not read this one yet");
+
+    const now = yield* DateTime.now;
+    const itemId = TurnItemId.make("turn-item:atlas-chat:reply");
+    yield* projections.apply({
+      id: EventId.make("atlas-chat:reply"),
+      type: "turn-item.updated",
+      threadId,
+      runId: runs[0]!.id,
+      occurredAt: now,
+      payload: {
+        id: itemId,
+        threadId,
+        runId: runs[0]!.id,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1_000,
+        status: "completed",
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "assistant_message",
+        messageId: MessageId.make("message:atlas-chat:reply"),
+        text: "On it",
+        streaming: false,
+      },
+    });
+    const react = (name: string, emoji: string | null) =>
+      orchestrator.dispatch({
+        type: "turn-item.react",
+        commandId: CommandId.make(`atlas-chat:react-${name}`),
+        threadId,
+        itemId,
+        emoji,
+      });
+    yield* react("add", "👍");
+    const reacted = yield* projections.listReactedTurnItems(threadId, [runs[0]!.id]);
+    assert.deepEqual(
+      reacted.map((candidate) => candidate.reaction),
+      ["\u2764\uFE0F", "👍"],
+    );
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(react("words", "nice"))));
+    yield* react("clear", null);
+    assert.isUndefined((yield* projections.getTurnItem({ threadId, itemId }))?.reaction);
+
+    const fork = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make("atlas-chat:fork"),
+        sourceThreadId: threadId,
+        targetThreadId: ThreadId.make("thread:atlas-chat-fork"),
+        sourcePoint: { type: "run", runId: runs[0]!.id },
+        title: "Fork",
+        createdBy: "user",
+        creationSource: "web",
+      }),
+    );
+    assert.isTrue(Exit.isFailure(fork));
+  }).pipe(Effect.provide(layerTest)),
 );

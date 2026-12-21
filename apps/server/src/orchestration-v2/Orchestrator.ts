@@ -109,6 +109,7 @@ import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { countProjectMonogramGraphemes } from "@t3tools/shared/projectMonogram";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+import { normalizeReactionEmoji, reactionNotice } from "./messageReactions.ts";
 import { modelSwitchSince } from "./modelSwitch.ts";
 import {
   contextBoundaryOrdinal,
@@ -823,6 +824,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.model-selection.set":
     case "provider-session.detach":
     case "message.dispatch":
+    case "turn-item.react":
+    case "user-message.react":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -7093,6 +7096,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       "orchestration_v2.target_thread_id": command.targetThreadId,
       "orchestration_v2.source_point_type": command.sourcePoint.type,
     });
+    if (isAtlasThreadId(command.sourceThreadId) && command.sideChat !== true) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Atlas is one conversation and cannot be forked.",
+      });
+    }
 
     const sourceProjection = yield* projectionStore
       .getThreadRecords(command.sourceThreadId, [
@@ -8800,10 +8810,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (yield* goalDriverFor(command, modelSelection.instanceId)) === undefined
         ? null
         : parsedGoalCommand;
+    // Atlas is a chat: what the user sends while it works joins that work, and never restarts it.
+    const joinsAtlasWork =
+      isAtlasThreadId(command.threadId) &&
+      command.createdBy === "user" &&
+      command.scheduledTaskId === undefined &&
+      command.deliveryIntent !== undefined &&
+      goalCommand === null;
     // A goal command keeps the run it was sent at; the goal handling below queues it.
     let dispatchMode =
       goalCommand === null
-        ? resolveMessageDispatch(projection, command)
+        ? resolveMessageDispatch(
+            projection,
+            joinsAtlasWork ? { ...command, deliveryIntent: "steer" } : command,
+          )
         : resolveMessageDispatchIntent(projection, command.dispatchMode, command.deliveryIntent);
     if (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") {
       const targetRunId = dispatchMode.targetRunId;
@@ -8833,11 +8853,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // text the agent never receives, and like any user send it releases the
     // hold; an explicit steer still fails below.
     if (
-      command.deliveryIntent === "auto" &&
+      (command.deliveryIntent === "auto" || joinsAtlasWork) &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") &&
       (yield* stopReachedRun(command, command.threadId, dispatchMode.targetRunId))
     ) {
       dispatchMode = { type: "queue_after_active" };
+    }
+    if (joinsAtlasWork && dispatchMode.type === "steer_active") {
+      const targetRunId = dispatchMode.targetRunId;
+      const target = projection.runs.find((run) => run.id === targetRunId);
+      if (
+        target !== undefined &&
+        !(yield* turnTakesMessageAsIs(command, projection, target, modelSelection))
+      ) {
+        dispatchMode = { type: "queue_after_active" };
+      }
     }
     // An agent's automatic send must not overtake its own earlier message still queued
     // (e.g. behind /compact), or the agent receives them out of send order. A message it
@@ -14422,6 +14452,163 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  /** Whether a running turn can read this message without restarting or dropping its tools. */
+  const turnTakesMessageAsIs = Effect.fn("Orchestrator.turnTakesMessageAsIs")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+    projection: Pick<OrchestrationV2ThreadProjection, "providerThreads" | "providerSessions">,
+    target: OrchestrationV2Run,
+    modelSelection: ModelSelection,
+  ) {
+    if (target.status === "waiting" || target.providerInstanceId !== modelSelection.instanceId) {
+      return false;
+    }
+    const adapter = yield* providerAdapters
+      .get(target.providerInstanceId)
+      .pipe(mapDispatchError(command));
+    const providerSessionId = projection.providerThreads.find(
+      (candidate) => candidate.id === target.providerThreadId,
+    )?.providerSessionId;
+    // Before the provider session starts, the adapter's capabilities stand in for its own.
+    const capabilities =
+      projection.providerSessions.find((session) => session.id === providerSessionId)
+        ?.capabilities ?? (yield* adapter.getCapabilities().pipe(mapDispatchError(command)));
+    const { turns } = capabilities;
+    if (
+      !turns.supportsActiveSteering ||
+      turns.activeSteeringInterruptsTools === true ||
+      (command.attachments.length > 0 && turns.activeSteeringAcceptsAttachments === false)
+    ) {
+      return false;
+    }
+    if (modelSelectionsEqual(target.modelSelection, modelSelection)) return true;
+    const transition = yield* adapter
+      .planSelectionTransition({
+        current: target.modelSelection,
+        target: modelSelection,
+        sessionCapabilities: capabilities,
+      })
+      .pipe(mapDispatchError(command));
+    return transition.type === "apply_on_next_turn";
+  });
+
+  const dispatchReaction = Effect.fn("Orchestrator.dispatchReaction")(function* (
+    command:
+      | Extract<OrchestrationV2Command, { readonly type: "turn-item.react" }>
+      | Extract<OrchestrationV2InternalCommand, { readonly type: "user-message.react" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const reject = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    const emoji = command.emoji === null ? null : normalizeReactionEmoji(command.emoji);
+    if (command.emoji !== null && emoji === null) {
+      return yield* reject("A reaction is exactly one emoji.");
+    }
+    let item: OrchestrationV2TurnItem | null | undefined;
+    if (command.type === "turn-item.react") {
+      item = yield* projectionStore
+        .getTurnItem({ threadId: command.threadId, itemId: command.itemId })
+        .pipe(mapDispatchError(command));
+      if (item === null || item.status !== "completed" || item.type === "user_message") {
+        return yield* reject("That message cannot take a reaction.");
+      }
+    } else {
+      const { runs } = yield* projectionStore
+        .getThreadRecords(command.threadId, ["runs"], {
+          runStatuses: ["running", "waiting", "starting"],
+        })
+        .pipe(mapDispatchError(command));
+      const run = runs.findLast(isActiveRun);
+      if (run === undefined) return yield* reject("No turn is running.");
+      const recent = yield* projectionStore
+        .getTurnItemTail(command.threadId, {
+          runIds: [run.id],
+          types: ["user_message"],
+          limit: 10,
+        })
+        .pipe(mapDispatchError(command));
+      // A message the agent has not read yet is still pending.
+      item = recent
+        .filter((candidate) => candidate.status === "completed")
+        .toSorted((left, right) => right.ordinal - left.ordinal)[0];
+      if (item === undefined) return yield* reject("There is no message to react to.");
+    }
+    const { reaction: _reaction, ...rest } = item;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      ...(item.runId === null ? {} : { runId: item.runId }),
+      ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+      occurredAt: yield* DateTime.now,
+      payload: emoji === null ? rest : { ...rest, reaction: emoji },
+    });
+  });
+
+  /**
+   * Tells a running Atlas turn about the user's reaction, best effort and without a message in the
+   * conversation. When nothing runs, the next turn's context shows it.
+   */
+  const offerReactionToRunningTurn = Effect.fn("Orchestrator.offerReactionToRunningTurn")(
+    function* (
+      command: Extract<OrchestrationV2Command, { readonly type: "turn-item.react" }> & {
+        readonly emoji: string;
+      },
+    ) {
+      const item = yield* projectionStore.getTurnItem({
+        threadId: command.threadId,
+        itemId: command.itemId,
+      });
+      if (item === null || item.reaction === undefined) return;
+      const projection = yield* projectionStore.getThreadRecords(
+        command.threadId,
+        ["runs", "providerThreads", "providerTurns"],
+        { runStatuses: ["running"] },
+      );
+      const run = projection.runs.find((candidate) => candidate.status === "running");
+      const turn = projection.providerTurns.find(
+        (candidate) =>
+          candidate.runAttemptId === run?.activeAttemptId && candidate.status === "running",
+      );
+      const providerThread = projection.providerThreads.find(
+        (candidate) => candidate.id === run?.providerThreadId,
+      );
+      if (run === undefined || turn === undefined || providerThread?.providerSessionId == null) {
+        return;
+      }
+      // The turn is ending on this very reply; a notice now would only make it answer again.
+      if (
+        item.runId === run.id &&
+        item.type === "assistant_message" &&
+        item.phase === "final_answer"
+      ) {
+        return;
+      }
+      const session = yield* providerSessions.get(providerThread.providerSessionId);
+      if (Option.isNone(session)) return;
+      const { turns } = session.value.providerSession.capabilities;
+      if (!turns.supportsActiveSteering || turns.activeSteeringInterruptsTools === true) return;
+      yield* session.value.steerTurn({
+        threadId: command.threadId,
+        runId: run.id,
+        providerThread,
+        providerTurnId: turn.id,
+        message: {
+          messageId: MessageId.make(`reaction:${command.commandId}`),
+          text: reactionNotice(item, item.reaction),
+          attachments: [],
+          createdBy: "user",
+          creationSource: "server",
+        },
+      });
+    },
+  );
+
   const dispatchRunOutputSubmit = Effect.fn("Orchestrator.dispatchRunOutputSubmit")(function* (
     command: Extract<OrchestrationV2InternalCommand, { readonly type: "run.output.submit" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -19173,6 +19360,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.created.record":
         yield* dispatchCreatedThreadRecord(command, events);
         break;
+      case "turn-item.react":
+      case "user-message.react":
+        yield* dispatchReaction(command, events);
+        break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);
         break;
@@ -19589,6 +19780,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     }
     if (
+      command.type === "turn-item.react" &&
+      command.emoji !== null &&
+      isAtlasThreadId(command.threadId)
+    ) {
+      // The provider may take a while to accept input; the reaction itself is already saved.
+      yield* offerReactionToRunningTurn({ ...command, emoji: command.emoji }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logDebug("Atlas reaction did not reach the running turn", { cause }),
+        ),
+        FiberSet.run(reactionNotices),
+      );
+    }
+    if (
       command.type === "notification.delivery.accept" ||
       // A steer restart that settled a wake can reserve the next one for its siblings.
       ((command.type === "message.dispatch" ||
@@ -19821,6 +20025,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // Waiting on a busy parent must not block the child's next reaction or steer.
   const parentUpdates = yield* KeyedLock.makeRunner<ThreadId>();
   const parentTaskSyncRetries = yield* FiberSet.make();
+  const reactionNotices = yield* FiberSet.make();
   const syncDelegatedParentTask = Effect.fn("Orchestrator.syncDelegatedParentTask")(function* (
     childThreadId: ThreadId,
     options: { readonly syncRunId: RunId | undefined; readonly retry: boolean },

@@ -14,9 +14,40 @@ import * as FileSystem from "effect/FileSystem";
 
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AtlasConfig from "./AtlasConfig.ts";
+
+/**
+ * Deletes the forks earlier versions of Atlas could make: Atlas is one conversation, and nothing
+ * in it can reach them. Side chats are forks too, and stay.
+ */
+export const deleteAtlasForks = Effect.fn("AtlasConversation.deleteForks")(function* () {
+  const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+  const threadManagement = yield* ThreadManagement.ThreadManagementService;
+  const random = yield* SecureRandom.SecureRandom;
+  const forks = (yield* projectionStore.listActiveThreads()).filter(
+    (thread) => thread.lineage.relationshipToParent === "fork" && thread.lineage.sideChat !== true,
+  );
+  const doomed = new Set<string>([ATLAS_THREAD_ID]);
+  // Forks of forks go too, whichever order they are listed in.
+  for (let size = 0; size !== doomed.size;) {
+    size = doomed.size;
+    for (const { id, lineage } of forks) {
+      if (lineage.parentThreadId !== null && doomed.has(lineage.parentThreadId)) doomed.add(id);
+    }
+  }
+  for (const { id } of forks) {
+    if (!doomed.has(id)) continue;
+    yield* threadManagement.dispatch({
+      type: "thread.delete",
+      commandId: CommandId.make(yield* random.uuidV4()),
+      threadId: id,
+    });
+    yield* Effect.logInfo("Deleted a fork of the Atlas conversation", { threadId: id });
+  }
+});
 
 /**
  * Creates Atlas's one conversation the first time the server starts, in a project rooted at

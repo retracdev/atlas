@@ -754,6 +754,8 @@ type MessagesTimelineRowContent =
       id: string;
       createdAt: string;
       text: string;
+      itemId: TurnItemId;
+      reaction: string | undefined;
     }
   | {
       kind: "home-widget";
@@ -2787,6 +2789,8 @@ export function deriveMessagesTimelineRows(
         historyEndOrdinal: timelineEntry.historyOrdinal,
         createdAt: timelineEntry.createdAt,
         text: timelineEntry.text,
+        itemId: timelineEntry.itemId,
+        reaction: timelineEntry.reaction,
       });
       continue;
     }
@@ -3450,7 +3454,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "sent-message": {
       const bs = b as typeof a;
-      return a.createdAt === bs.createdAt && a.text === bs.text;
+      return a.createdAt === bs.createdAt && a.text === bs.text && a.reaction === bs.reaction;
     }
 
     case "home-widget": {

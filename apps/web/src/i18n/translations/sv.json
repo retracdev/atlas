@@ -10097,6 +10097,10 @@
   ],
   "9bbecec926c3b695": "Försök igen",
   "de5331276861cb54": "Kopiera meddelande",
+  "7a89d03b0f737faf": ["Atlas reagerade med ", ["emoji"]],
+  "12ae4f7487d24038": "Det gick inte att lägga till din reaktion",
+  "c5b6a80a935c74f0": "Reagera på det här meddelandet",
+  "17bd311b12def256": ["Du reagerade med ", ["emoji"], ". Ändra eller ta bort"],
   "4e61e6a74e395adc": [
     [
       "count",
@@ -23082,6 +23086,8 @@
   "f6b33f6c6ccc404d": "Åtgärder för markering",
   "a64fc1719e73c34e": "Läs upp härifrån",
   "0b29b78d4c047dad": "Atlas",
+  "f730fb0960cde8e7": "Ta bort meddelandet",
+  "95c7de649dfc265a": "Inte läst än",
   "2e61cc1c0d27fdd5": "Körs",
   "ecde5dca8794a29e": "Klar",
   "1cfa736106a32565": "Misslyckades",

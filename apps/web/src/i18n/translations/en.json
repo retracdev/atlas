@@ -9983,6 +9983,10 @@
   ],
   "9bbecec926c3b695": "Retry",
   "de5331276861cb54": "Copy message",
+  "7a89d03b0f737faf": ["Atlas reacted ", ["emoji"]],
+  "12ae4f7487d24038": "Could not add your reaction",
+  "c5b6a80a935c74f0": "React to this message",
+  "17bd311b12def256": ["You reacted ", ["emoji"], ". Change or remove it"],
   "4e61e6a74e395adc": [
     [
       "count",
@@ -22944,6 +22948,8 @@
   "f6b33f6c6ccc404d": "Selection actions",
   "a64fc1719e73c34e": "Read from here",
   "0b29b78d4c047dad": "Atlas",
+  "f730fb0960cde8e7": "Remove message",
+  "95c7de649dfc265a": "Not read yet",
   "2e61cc1c0d27fdd5": "Running",
   "ecde5dca8794a29e": "Done",
   "1cfa736106a32565": "Failed",

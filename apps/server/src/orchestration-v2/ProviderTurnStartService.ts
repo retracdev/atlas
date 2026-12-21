@@ -2021,12 +2021,17 @@ export const layer: Layer.Layer<
                 messageRunIds: windowRunIds,
                 messageRoles: ["user", "assistant"],
               });
+        const reacted =
+          windowMessages.length === 0
+            ? []
+            : yield* projectionStore.listReactedTurnItems(projection.thread.id, windowRunIds);
         atlasContext = renderAtlasTurnContext({
           systemPrompt: ATLAS_SYSTEM_PROMPT,
           window: selectAtlasWindow({
             currentRun: run,
             runs: windowRuns,
             messages: windowMessages,
+            reacted,
             windowSize: settings.contextWindowMessages,
           }),
           maxCharsPerMessage: settings.contextMessageMaxChars,

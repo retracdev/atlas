@@ -753,18 +753,30 @@ export const layer: Layer.Layer<
                   nodeId: input.event.message.nodeId,
                 }),
               ];
-            case "turn_item.updated":
+            case "turn_item.updated": {
+              const { turnItem } = input.event;
+              // Providers restate a finished reply, such as when they learn its phase, and know
+              // nothing of the user's reaction to it.
+              const reaction =
+                turnItem.type === "assistant_message" && turnItem.status === "completed"
+                  ? (yield* projections.getTurnItem({
+                      threadId: turnItem.threadId,
+                      itemId: turnItem.id,
+                    }))?.reaction
+                  : undefined;
               return [
                 yield* makeDomainEvent(input, {
                   type: "turn-item.updated",
                   threadId: input.event.turnItem.threadId,
-                  payload: boundFileChangeForStorage(
-                    stripUnservedToolOutputImageBytes(input.event.turnItem),
-                  ),
+                  payload: {
+                    ...boundFileChangeForStorage(stripUnservedToolOutputImageBytes(turnItem)),
+                    ...(reaction === undefined ? {} : { reaction }),
+                  },
                   runId: input.event.turnItem.runId,
                   nodeId: input.event.turnItem.nodeId,
                 }),
               ];
+            }
             case "runtime_request.updated":
               return [
                 yield* makeDomainEvent(input, {

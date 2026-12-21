@@ -29,6 +29,23 @@ export const parseAtlasToolMcpName = (
   return match === null ? null : { toolId: match[1]!, actionId: match[2]! };
 };
 
+/**
+ * The agent's reaction tool. Shaped like an Atlas Tool name so every provider's prefix parses the
+ * same way, but it is part of the conversation: clients show the reaction, never a tool row.
+ */
+export const ATLAS_REACT_TOOL_NAME = "atlas_message_react";
+
+export const isAtlasReactToolCall = (call: {
+  readonly toolId: string;
+  readonly actionId: string;
+}): boolean => call.toolId === "message" && call.actionId === "react";
+
+/** One emoji, as clients and agents send it. */
+export const AtlasReactionEmoji = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(32),
+);
+
 export const AtlasToolAccess = Schema.Literals(["read", "write", "destructive", "external"]);
 export type AtlasToolAccess = typeof AtlasToolAccess.Type;
 

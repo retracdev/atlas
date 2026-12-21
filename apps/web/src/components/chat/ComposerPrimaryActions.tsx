@@ -52,6 +52,8 @@ interface ComposerPrimaryActionsProps {
   canInterrupt: boolean;
   runId?: string | null;
   followUpBehavior?: "queue" | "steer";
+  /** Sending always just sends, also while the agent works; no steer or queue choice shows. */
+  plainSend?: boolean;
   canSteer?: boolean;
   alternateShortcutLabel?: string | null;
   stopShortcutLabel?: string | null;
@@ -278,6 +280,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   canInterrupt,
   runId = null,
   followUpBehavior = "steer",
+  plainSend = false,
   canSteer = true,
   alternateShortcutLabel = null,
   stopShortcutLabel = null,
@@ -346,6 +349,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     };
   });
   const isQueuing =
+    !plainSend &&
     !isEditingQueuedMessage &&
     resolveComposerDispatchMode({
       running: isRunning,
@@ -472,7 +476,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         ? gt`Compact and send`
         : isQueuing
           ? gt`Queue message`
-          : isRunning
+          : isRunning && !plainSend
             ? gt`Steer message`
             : gt`Submit message`;
   const submitStatus = isEnvironmentUnavailable
@@ -500,7 +504,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     submitStatus ??
     (compactsBeforeSend
       ? gt`Summarize ${{ tokens: compactTokens }} tokens of history, then send`
-      : isRunning && !isEditingQueuedMessage && canSteer
+      : isRunning && !isEditingQueuedMessage && canSteer && !plainSend
         ? dispatchTooltip
         : submitLabel);
 
@@ -550,7 +554,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <CheckIcon className="size-4" aria-hidden="true" />
       ) : isRunning && isQueuing ? (
         <ListPlusIcon className="size-4" aria-hidden="true" />
-      ) : isRunning ? (
+      ) : isRunning && !plainSend ? (
         <CornerUpRightIcon className="size-4" aria-hidden="true" />
       ) : (
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">

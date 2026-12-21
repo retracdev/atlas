@@ -1,10 +1,19 @@
+import {
+  ATLAS_REACT_TOOL_NAME,
+  AtlasReactionEmoji,
+  CommandId,
+  isAtlasThreadId,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as AtlasTools from "../atlas/tools/AtlasTools.ts";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 
@@ -26,6 +35,8 @@ const callDigest = (value: string) => {
   return (hash >>> 0).toString(16).padStart(8, "0");
 };
 
+const decodeReactInput = Schema.decodeUnknownOption(Schema.Struct({ emoji: AtlasReactionEmoji }));
+
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const jsonText = (value: unknown) => encodeJson(value ?? {}).pipe(Effect.orElseSucceed(() => "{}"));
@@ -42,6 +53,58 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
     McpSchema.EnabledWhen,
     McpInvocationContext.hiddenFromOutsideClients,
   );
+
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const random = yield* SecureRandom.SecureRandom;
+  yield* server.addTool({
+    tool: new McpSchema.Tool({
+      name: ATLAS_REACT_TOOL_NAME,
+      title: "React",
+      description:
+        "Put one emoji on the user's latest message, like a reaction in a messaging app. Use it for acknowledgements, thanks, or news worth a reaction, alone or together with a written reply. Calling it again replaces the emoji.",
+      inputSchema: {
+        type: "object",
+        properties: { emoji: { type: "string", description: "Exactly one emoji, such as 👍." } },
+        required: ["emoji"],
+        additionalProperties: false,
+      },
+      annotations: { title: "React", readOnlyHint: false, destructiveHint: false },
+      _meta: { "anthropic/alwaysLoad": true },
+    }),
+    annotations,
+    handle: Effect.fnUntraced(function* (payload) {
+      const scope = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      );
+      const threadId = scope?.thread?.threadId;
+      if (threadId === undefined || !isAtlasThreadId(threadId)) {
+        return textResult("Reactions only work in the Atlas conversation.", undefined, true);
+      }
+      const input = decodeReactInput(payload);
+      if (Option.isNone(input)) {
+        return textResult("Pass exactly one emoji as `emoji`.", undefined, true);
+      }
+      return yield* threads
+        .dispatch({
+          type: "user-message.react",
+          commandId: CommandId.make(yield* random.uuidV4()),
+          threadId,
+          emoji: input.value.emoji,
+        })
+        .pipe(
+          Effect.as(textResult("Reacted.")),
+          Effect.catch((error) =>
+            Effect.succeed(
+              textResult(
+                `Could not react: ${userFacingDispatchErrorMessage(error) ?? "try again later"}`,
+                undefined,
+                true,
+              ),
+            ),
+          ),
+        );
+    }),
+  });
 
   for (const tool of atlasTools.tools) {
     if (!tool.available) continue;

@@ -49,6 +49,7 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
+import { AtlasReactionEmoji } from "./atlas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
@@ -2027,6 +2028,8 @@ export type OrchestrationV2ModelSwitch = typeof OrchestrationV2ModelSwitch.Type;
 const AssistantMessagePhase = Schema.Literals(["commentary", "partial_answer", "final_answer"]);
 
 const OrchestrationV2TurnItemBaseFields = {
+  /** One emoji from the other side: the agent's on a user message, the user's on anything else. */
+  reaction: Schema.optional(AtlasReactionEmoji),
   /** Wire-only cursor for collapsed work; persisted items keep their complete history. */
   deferredWork: Schema.optionalKey(
     Schema.Struct({
@@ -3925,6 +3928,14 @@ export const OrchestrationV2Command = Schema.Union([
       Schema.Struct({ type: Schema.Literal("start_immediately") }),
     ]),
   }),
+  /** The user's reaction to something the agent said; null removes it. */
+  Schema.Struct({
+    type: Schema.Literal("turn-item.react"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    itemId: TurnItemId,
+    emoji: Schema.NullOr(AtlasReactionEmoji),
+  }),
   Schema.Struct({
     type: Schema.Literal("prepared-run.release"),
     commandId: CommandId,
@@ -4123,6 +4134,13 @@ export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;
 
 // Excluded from dispatchCommand so only the server can send these.
 const OrchestrationV2InternalCommand = Schema.Union([
+  /** The agent's reaction to the latest user message its running turn has read. */
+  Schema.Struct({
+    type: Schema.Literal("user-message.react"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    emoji: AtlasReactionEmoji,
+  }),
   // The server issues this after checking the value against the run's declared schema.
   Schema.Struct({
     type: Schema.Literal("run.output.submit"),

@@ -30,7 +30,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
 import * as AtlasConfig from "./atlas/AtlasConfig.ts";
-import { ensureAtlasConversation } from "./atlas/AtlasConversation.ts";
+import { deleteAtlasForks, ensureAtlasConversation } from "./atlas/AtlasConversation.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
@@ -642,6 +642,17 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
           // Without it the app still opens; the next start tries again.
           Effect.catchCause((cause) =>
             Effect.logError("Failed to create the Atlas conversation", {
+              cause: Cause.pretty(cause),
+            }),
+          ),
+        ),
+      );
+      yield* runStartupPhase(
+        "atlas.forks.delete",
+        deleteAtlasForks().pipe(
+          Effect.provideService(SecureRandom.SecureRandom, random),
+          Effect.catchCause((cause) =>
+            Effect.logError("Failed to delete forks of the Atlas conversation", {
               cause: Cause.pretty(cause),
             }),
           ),

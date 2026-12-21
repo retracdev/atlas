@@ -1,9 +1,12 @@
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
+  OrchestrationV2TurnItem,
   RunId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+
+import { assistantItemText, quoteForReaction } from "../orchestration-v2/messageReactions.ts";
 
 type WindowRun = Pick<OrchestrationV2Run, "id" | "ordinal" | "status" | "startedAt">;
 type WindowMessage = Pick<
@@ -16,6 +19,8 @@ export interface AtlasWindowMessage {
   readonly text: string;
   readonly attachmentCount: number;
   readonly createdAt: DateTime.Utc;
+  /** Reactions to show under the message: its own, then ones to what Atlas said while working. */
+  readonly reactions: ReadonlyArray<string>;
 }
 
 /** Runs the window reads: enough for `windowSize` messages even when queued runs sort above the current one. */
@@ -30,6 +35,7 @@ export function selectAtlasWindow(input: {
   readonly currentRun: Pick<OrchestrationV2Run, "id" | "ordinal">;
   readonly runs: ReadonlyArray<WindowRun>;
   readonly messages: ReadonlyArray<WindowMessage>;
+  readonly reacted: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly windowSize: number;
 }): ReadonlyArray<AtlasWindowMessage> {
   if (input.windowSize <= 0) return [];
@@ -58,6 +64,22 @@ export function selectAtlasWindow(input: {
     const reply = runMessages.findLast(
       (message) => message.role === "assistant" && !message.streaming && message.text.trim() !== "",
     );
+    const reactionsTo = (message: WindowMessage) =>
+      input.reacted.flatMap((item) => {
+        if (item.runId !== run.id || item.reaction === undefined) return [];
+        if (item.type === "user_message") {
+          return item.messageId === message.id ? [`You reacted ${item.reaction} to this.`] : [];
+        }
+        if (item.type === "assistant_message" && item.messageId === message.id) {
+          return [`The user reacted ${item.reaction} to this.`];
+        }
+        // Atlas's messages from mid-work are not in the window, so its reply carries theirs.
+        const isShown = item.type === "assistant_message" && item.messageId === reply?.id;
+        const text = assistantItemText(item);
+        return message !== (reply ?? runMessages.at(-1)) || isShown || text === undefined
+          ? []
+          : [`The user reacted ${item.reaction} to your earlier "${quoteForReaction(text)}".`];
+      });
     for (const message of runMessages) {
       if (message.role === "user" || message === reply) {
         selected.push({
@@ -65,6 +87,7 @@ export function selectAtlasWindow(input: {
           text: message.text,
           attachmentCount: message.attachments.length,
           createdAt: message.createdAt,
+          reactions: reactionsTo(message),
         });
       }
     }
@@ -107,7 +130,7 @@ export function renderAtlasTurnContext(input: {
                 ? ""
                 : ` (${message.attachmentCount} attachment${message.attachmentCount === 1 ? "" : "s"} not included)`;
             const speaker = message.role === "user" ? "User" : "Atlas";
-            return `[${DateTime.formatIso(message.createdAt)}] ${speaker}${attachments}:\n${shorten(message.text, input.maxCharsPerMessage)}`;
+            return `[${DateTime.formatIso(message.createdAt)}] ${speaker}${attachments}:\n${[shorten(message.text, input.maxCharsPerMessage), ...message.reactions.map((reaction) => `(${reaction})`)].join("\n")}`;
           }),
         ].join("\n\n");
   const tools =

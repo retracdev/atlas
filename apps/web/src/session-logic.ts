@@ -15,6 +15,7 @@ import {
   type ToolActivityIcon,
   type ToolActivitySource,
   type ThreadId,
+  isAtlasReactToolCall,
   type TurnItemId,
   type OrchestrationV2RunStatus,
 } from "@t3tools/contracts";
@@ -175,6 +176,8 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+      readonly itemId: TurnItemId;
+      readonly reaction: string | undefined;
     }
   | {
       readonly id: string;
@@ -801,6 +804,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     }
 
     const atlasToolCall = item.type === "dynamic_tool" ? resolveAtlasToolCall(item.toolName) : null;
+    // The reaction itself shows on the user's message.
+    if (atlasToolCall !== null && isAtlasReactToolCall(atlasToolCall)) continue;
     if (item.type === "dynamic_tool" && atlasToolCall !== null) {
       entries.push({
         id: item.id,
@@ -864,6 +869,8 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         text: sentMessage,
+        itemId: item.id,
+        reaction: item.reaction,
         ...attemptMetadata,
       });
       continue;

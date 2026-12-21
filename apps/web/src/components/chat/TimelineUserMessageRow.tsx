@@ -115,6 +115,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { AgentReactionPill } from "./MessageReaction";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -1131,6 +1132,10 @@ function UserTimelineRow({
       </div>
     </div>
   );
+  const inAtlas = ctx.threadRef !== null && isAtlasThreadId(ctx.threadRef.threadId);
+  const isSteer =
+    row.message.inputIntent === "steer" || row.message.inputIntent === "promoted_queued_to_steer";
+  const reaction = row.projectedItem?.item.reaction;
   const footerActions =
     !folded || expanded ? (
       <div
@@ -1165,7 +1170,8 @@ function UserTimelineRow({
       ) : null}
       {(row.message.inputIntent === "steer" ||
         row.message.inputIntent === "promoted_queued_to_steer") &&
-      !row.continuesSteer ? (
+      !row.continuesSteer &&
+      !inAtlas ? (
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
           unread={row.projectedItem?.item.status === "pending"}
@@ -1202,9 +1208,11 @@ function UserTimelineRow({
             : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
+          reaction !== undefined && "mb-3.5",
         )}
         data-user-message-bubble=""
       >
+        {reaction === undefined ? null : <AgentReactionPill emoji={reaction} />}
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText || filesAboveText ? null : (
           <MessageAuthorHeading>
@@ -1385,6 +1393,11 @@ function UserTimelineRow({
         ) : null}
       </div>
       <UserMessageProjectedStatus row={row} />
+      {inAtlas && isSteer && row.projectedItem?.item.status === "pending" ? (
+        <p className="pe-1 text-xs text-muted-foreground">
+          <T>Not read yet</T>
+        </p>
+      ) : null}
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}

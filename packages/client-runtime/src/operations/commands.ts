@@ -29,6 +29,7 @@ import {
   type RuntimeRequestId,
   type ThreadGroup,
   type ThreadId,
+  type TurnItemId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
   type UploadChatAttachment,
@@ -309,6 +310,12 @@ export interface PromoteQueuedRunInput extends ThreadCommandInput {
 
 export interface CancelQueuedRunInput extends ThreadCommandInput {
   readonly runId: RunId;
+}
+
+export interface ReactToTurnItemInput extends ThreadCommandInput {
+  readonly itemId: TurnItemId;
+  /** Null removes the reaction. */
+  readonly emoji: string | null;
 }
 
 export interface ReorderQueuedRunInput extends ThreadCommandInput {
@@ -1315,6 +1322,18 @@ export const cancelQueuedRun = Effect.fn("EnvironmentCommands.cancelQueuedRun")(
     commandId: yield* allocateCommandId(input),
     threadId: input.threadId,
     runId: input.runId,
+  });
+});
+
+export const reactToTurnItem = Effect.fn("EnvironmentCommands.reactToTurnItem")(function* (
+  input: ReactToTurnItemInput,
+) {
+  return yield* dispatch({
+    type: "turn-item.react",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    itemId: input.itemId,
+    emoji: input.emoji,
   });
 });
 

@@ -11150,6 +11150,10 @@
   ],
   "9bbecec926c3b695": "Ponów",
   "de5331276861cb54": "Kopiuj wiadomość",
+  "7a89d03b0f737faf": ["Reakcja Atlasa: ", ["emoji"]],
+  "12ae4f7487d24038": "Nie udało się dodać reakcji",
+  "c5b6a80a935c74f0": "Zareaguj na tę wiadomość",
+  "17bd311b12def256": ["Twoja reakcja: ", ["emoji"], ". Zmień lub usuń"],
   "4e61e6a74e395adc": [
     [
       "count",
@@ -24921,6 +24925,8 @@
   "f6b33f6c6ccc404d": "Działania na zaznaczeniu",
   "a64fc1719e73c34e": "Czytaj od tego miejsca",
   "0b29b78d4c047dad": "Atlas",
+  "f730fb0960cde8e7": "Usuń wiadomość",
+  "95c7de649dfc265a": "Jeszcze nieprzeczytane",
   "2e61cc1c0d27fdd5": "W toku",
   "ecde5dca8794a29e": "Gotowe",
   "1cfa736106a32565": "Niepowodzenie",

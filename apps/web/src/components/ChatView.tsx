@@ -419,6 +419,7 @@ import {
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
+import { AtlasPendingMessages } from "./chat/AtlasPendingMessages";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
@@ -3568,7 +3569,7 @@ export default function ChatView(props: ChatViewProps) {
       composerDraftTarget,
       setThreadError,
     });
-  const canForkInView = !embedded || sideThreadKind === "side-chat";
+  const canForkInView = !isAtlasConversation && (!embedded || sideThreadKind === "side-chat");
   const forkEnabled = Boolean(
     activeThread &&
     canRunThreadCommand &&
@@ -3860,7 +3861,14 @@ export default function ChatView(props: ChatViewProps) {
     steerShortcuts[0] ??
     null;
   const queuedRunsControl =
-    isServerThread && activeThread ? (
+    isAtlasConversation && activeThread ? (
+      <AtlasPendingMessages
+        environmentId={activeThread.environmentId}
+        threadId={activeThread.id}
+        canOperateThread={canOperateThread}
+        optimisticMessages={optimisticUserMessages}
+      />
+    ) : isServerThread && activeThread ? (
       <>
         <QueuedRunsControl
           ref={queuedRunsControlRef}
@@ -3944,7 +3952,7 @@ export default function ChatView(props: ChatViewProps) {
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,
-      queuedRunCount === 0
+      queuedRunCount === 0 || isAtlasConversation
         ? null
         : gt`${plural(
             { count: queuedRunCount },

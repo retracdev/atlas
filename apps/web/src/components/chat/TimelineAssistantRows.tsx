@@ -34,6 +34,7 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { UserReactionControl } from "./MessageReaction";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -117,6 +118,18 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <AssistantStatusBadge status="interrupted" />
           </div>
         ) : null}
+        {row.projectedItem?.item.status === "completed" &&
+        !emptyResponse &&
+        // The actions below the message hold the button to add one.
+        (row.projectedItem.item.reaction !== undefined || !row.showAssistantMeta) ? (
+          <div className="mt-1 flex empty:hidden">
+            <UserReactionControl
+              itemId={row.projectedItem.sourceItemId}
+              reaction={row.projectedItem.item.reaction}
+              overlay
+            />
+          </div>
+        ) : null}
         {row.showAssistantMeta ? (
           <AssistantMessageMeta
             className="mt-1.5"
@@ -160,7 +173,7 @@ export function SentMessageTimelineRow({
   const ctx = use(TimelineRowCtx);
 
   return (
-    <div className="min-w-0 px-1 py-0.5">
+    <div className="relative min-w-0 px-1 py-0.5">
       <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
       {/* Sent messages have no message id; citations name their turn item instead. */}
       <AssistantCitationSource
@@ -183,6 +196,9 @@ export function SentMessageTimelineRow({
           onImageExpand={ctx.onImageExpand}
         />
       </AssistantCitationSource>
+      <div className="mt-1 flex empty:hidden">
+        <UserReactionControl itemId={row.itemId} reaction={row.reaction} overlay />
+      </div>
     </div>
   );
 }
@@ -297,6 +313,11 @@ function AssistantMessageMeta({
       ) : null}
       {!message.streaming && projectedItem ? (
         <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+      ) : null}
+      {projectedItem?.item.status === "completed" &&
+      projectedItem.item.reaction === undefined &&
+      message.text.trim() ? (
+        <UserReactionControl itemId={projectedItem.sourceItemId} reaction={undefined} />
       ) : null}
       {!copyStreaming && message.text?.trim() && (
         <ReadAloudButton id={`${ctx.routeThreadKey}:${message.id}`} text={message.text} />

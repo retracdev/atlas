@@ -10207,6 +10207,10 @@
   ],
   "9bbecec926c3b695": "Réessayer",
   "de5331276861cb54": "Copier le message",
+  "7a89d03b0f737faf": ["Atlas a réagi avec ", ["emoji"]],
+  "12ae4f7487d24038": "Impossible d’ajouter votre réaction",
+  "c5b6a80a935c74f0": "Réagir à ce message",
+  "17bd311b12def256": ["Vous avez réagi avec ", ["emoji"], ". Modifier ou retirer"],
   "4e61e6a74e395adc": [
     [
       "count",
@@ -23353,6 +23357,8 @@
   "f6b33f6c6ccc404d": "Actions sur la sélection",
   "a64fc1719e73c34e": "Lire à partir d'ici",
   "0b29b78d4c047dad": "Atlas",
+  "f730fb0960cde8e7": "Retirer le message",
+  "95c7de649dfc265a": "Pas encore lu",
   "2e61cc1c0d27fdd5": "En cours",
   "ecde5dca8794a29e": "Terminé",
   "1cfa736106a32565": "Échec",

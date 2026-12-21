@@ -10136,6 +10136,10 @@
   ],
   "9bbecec926c3b695": "Reintentar",
   "de5331276861cb54": "Copiar mensaje",
+  "7a89d03b0f737faf": ["Atlas reaccionó con ", ["emoji"]],
+  "12ae4f7487d24038": "No se pudo añadir tu reacción",
+  "c5b6a80a935c74f0": "Reaccionar a este mensaje",
+  "17bd311b12def256": ["Reaccionaste con ", ["emoji"], ". Cambiar o quitar"],
   "4e61e6a74e395adc": [
     [
       "count",
@@ -23245,6 +23249,8 @@
   "f6b33f6c6ccc404d": "Acciones de selección",
   "a64fc1719e73c34e": "Leer desde aquí",
   "0b29b78d4c047dad": "Atlas",
+  "f730fb0960cde8e7": "Quitar mensaje",
+  "95c7de649dfc265a": "Aún no leído",
   "2e61cc1c0d27fdd5": "En curso",
   "ecde5dca8794a29e": "Hecho",
   "1cfa736106a32565": "Error",

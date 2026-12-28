@@ -2,6 +2,10 @@
 
 Atlas has one conversation. Opening Atlas, from any browser or phone, takes you straight to it, and every message you send continues it. There are no threads or projects to create or pick, and it cannot be forked.
 
+## What Atlas is doing
+
+Atlas's name sits at the top of the conversation. While it works, its mark spins and a line under the name says what it is doing, such as "Searching the web for flight prices". Three moving dots in the conversation mean a reply is on its way. When the line says "Waiting for you", Atlas needs an answer or an approval before it can go on.
+
 ## Sending messages while Atlas works
 
 Keep typing whenever you like. A message you send while Atlas is working reaches it between steps: it sees the message, keeps going, and works it in or answers you on the way. It only changes course if you ask it to. Until Atlas has seen a message, it says "Not read yet". To end the work entirely, use Stop.

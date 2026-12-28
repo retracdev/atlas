@@ -2,8 +2,12 @@ import {
   ATLAS_REACT_TOOL_NAME,
   ATLAS_SOURCES_MAX,
   ATLAS_SOURCES_TOOL_NAME,
+  ATLAS_STATUS_ICONS,
+  ATLAS_STATUS_MAX_CHARS,
+  ATLAS_STATUS_TOOL_NAME,
   AtlasReactionEmoji,
   AtlasSource,
+  AtlasStatus,
   CommandId,
   isAtlasThreadId,
 } from "@t3tools/contracts";
@@ -50,6 +54,8 @@ const decodeSourcesInput = Schema.decodeUnknownOption(
     ),
   }),
 );
+
+const decodeStatusInput = Schema.decodeUnknownOption(AtlasStatus);
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -204,6 +210,59 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
             ),
           ),
         );
+    }),
+  });
+
+  yield* server.addTool({
+    tool: new McpSchema.Tool({
+      name: ATLAS_STATUS_TOOL_NAME,
+      title: "Status",
+      description:
+        "Say what you are doing right now. The user sees it with its icon under your name until you set another or finish. Call it in the same step as the work it describes, not on its own.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          icon: {
+            type: "string",
+            enum: [...ATLAS_STATUS_ICONS],
+            description: "The Lucide icon that fits best.",
+          },
+          text: {
+            type: "string",
+            maxLength: ATLAS_STATUS_MAX_CHARS,
+            description:
+              "A few specific words starting with an -ing verb, without an emoji or final period, such as: Searching the repo for closed pull requests.",
+          },
+        },
+        required: ["icon", "text"],
+        additionalProperties: false,
+      },
+      annotations: {
+        title: "Status",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: { "anthropic/alwaysLoad": true },
+    }),
+    annotations,
+    // Clients read the status from the call itself, which is already stored as a turn item.
+    handle: Effect.fnUntraced(function* (payload) {
+      const scope = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      );
+      const threadId = scope?.thread?.threadId;
+      if (threadId === undefined || !isAtlasThreadId(threadId)) {
+        return textResult("A status only works in the Atlas conversation.", undefined, true);
+      }
+      return Option.isNone(decodeStatusInput(payload))
+        ? textResult(
+            `Pass \`icon\` from the list and \`text\` of at most ${ATLAS_STATUS_MAX_CHARS} characters on one line.`,
+            undefined,
+            true,
+          )
+        : textResult("Shown.");
     }),
   });
 

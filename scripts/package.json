@@ -21,6 +21,7 @@
     "@effect/vitest": "catalog:",
     "esbuild": "0.28.2",
     "jszip": "3.10.1",
+    "sharp": "0.35.5",
     "typescript-legacy": "npm:typescript@~6.0.3",
     "vite-plus": "catalog:"
   }

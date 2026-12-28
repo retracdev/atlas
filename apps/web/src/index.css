@@ -694,50 +694,58 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   will-change: var(--visible-animation-will-change, auto);
 }
 
-@keyframes thinking-loader-turn {
+/* The strip holds 45 frames and the last repeats the first; the easing is in the frames. */
+@keyframes atlas-mark-turn {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: steps(44);
+  }
+  62%,
+  100% {
+    transform: translateX(calc(-100% * 44 / 45));
+  }
+}
+
+@utility atlas-mark-turn {
+  animation: atlas-mark-turn 2.4s infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes typing-dot {
   0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
   30% {
-    transform: rotate(0);
-  }
-  70%,
-  100% {
-    transform: rotate(90deg);
+    opacity: 1;
+    transform: translateY(-12.5%);
   }
 }
 
-/* 5.26% is 80 units of the mark's 1520-unit view box. */
-@keyframes thinking-loader-spread {
-  0%,
-  12% {
-    transform: translate(0, 0);
-  }
-  45%,
-  55% {
-    transform: translate(5.26%, -5.26%);
-  }
-  88%,
-  100% {
-    transform: translate(0, 0);
-  }
-}
-
-@utility thinking-loader-turn {
-  animation: thinking-loader-turn 2.4s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+@utility typing-dot {
+  opacity: 0.35;
+  animation: typing-dot 1.2s ease-in-out infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
+  &:nth-child(2) {
+    animation-delay: 160ms;
   }
-}
 
-@utility thinking-loader-spread {
-  animation: thinking-loader-spread 2.4s cubic-bezier(0.7, 0, 0.3, 1) infinite;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
+  &:nth-child(3) {
+    animation-delay: 320ms;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+    opacity: 0.7;
   }
 }
 
@@ -1313,8 +1321,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --placeholder: var(--muted-foreground);
   --secondary-label: var(--muted-foreground);
   --icon-muted: var(--muted-foreground);
-  /* One step past the accent, so a user turn stands off the near-white canvas. */
-  --message-surface: color-mix(in srgb, var(--color-zinc-200) 55%, var(--color-zinc-100));
+  --message-surface: #cfe6ff;
   --message-foreground: var(--foreground);
   --message-action: var(--primary);
   --message-action-foreground: var(--primary-foreground);
@@ -1383,8 +1390,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --muted-foreground: var(--color-neutral-400);
     --accent: --alpha(var(--color-white) / 4%);
     --accent-foreground: var(--color-neutral-100);
-    /* A user turn sits above the composer tone, level with the selected sidebar row. */
-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
+    /* The user's bubble is light blue in both modes, so its text is dark here too. */
+    --message-surface: #a9d2ff;
+    --message-foreground: #0b1b30;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
@@ -2329,6 +2337,14 @@ code {
   color: var(--info-foreground);
 }
 
+/* The bubble's color can be close to the link color, so links there take the text color. */
+.chat-markdown.user-message-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .chat-markdown
   a:not(
     .chat-markdown-file-link,
@@ -2464,6 +2480,13 @@ code {
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
   color: color-mix(in srgb, var(--contrast-foreground) 72%, transparent);
+}
+
+/* Highlighted code is colored for the page, not for the bubble, so it brings its own surface. */
+.chat-markdown.user-message-markdown :is(.chat-markdown-codeblock, pre) {
+  --contrast-muted-foreground: color-mix(in srgb, var(--contrast-foreground) 72%, transparent);
+  background: var(--code-background);
+  color: var(--code-foreground);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {

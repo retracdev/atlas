@@ -131,7 +131,6 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
-  ATLAS_STARTING,
   pendingProviderStartup,
   deriveThreadPendingBackgroundTasks,
   deriveThreadStructureRuntime,
@@ -402,6 +401,7 @@ import {
 import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { AtlasChatHeader } from "./chat/AtlasChatHeader";
+import { deriveAtlasPresenceStatus } from "./chat/AtlasPresence.logic";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -1900,15 +1900,12 @@ export default function ChatView(props: ChatViewProps) {
   const dispatchedProviderEntry =
     providerInstanceEntries.find((entry) => entry.instanceId === localDispatchProviderInstanceId) ??
     selectedProviderEntry;
-  const providerStartingRun =
-    activeActivityRun?.providerStartingLabelMsg !== undefined
-      ? activeActivityRun
-      : isSendBusy &&
-          dispatchedProviderEntry !== undefined &&
-          pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId) &&
-          (activeActivityRun === null || !ACTIVE_RUN_STATUSES.has(activeActivityRun.status))
-        ? ATLAS_STARTING
-        : null;
+  const isStarting =
+    activeActivityRun?.providerStartingLabelMsg !== undefined ||
+    (isSendBusy &&
+      dispatchedProviderEntry !== undefined &&
+      pendingProviderStartup(serverProjection, dispatchedProviderEntry.instanceId) &&
+      (activeActivityRun === null || !ACTIVE_RUN_STATUSES.has(activeActivityRun.status)));
   const activeRunPreparing = activeActivityRun?.status === "preparing";
   const sendQueuesBehindSetup =
     isServerThread && (activeRunPreparing || activeActivityRun?.status === "starting");
@@ -4158,6 +4155,23 @@ export default function ChatView(props: ChatViewProps) {
     projectId: detailsProjectId,
     worktreePath: detailsWorktreePath,
   } = activeThread;
+  const awaitingUser =
+    activePendingApproval !== null
+      ? "approval"
+      : activePendingUserInput !== null ||
+          // A secret request has no runtime request; the shell carries it.
+          activeThreadShell?.hasPendingUserInput === true
+        ? "input"
+        : null;
+  const atlasPresenceStatus = isAtlasConversation
+    ? deriveAtlasPresenceStatus({
+        items: serverVisibleTurnItems,
+        runId: activeActivityRun?.runId ?? null,
+        isWorking,
+        isStarting,
+        awaitingUser: awaitingUser !== null,
+      })
+    : null;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
   const content = (
@@ -4199,6 +4213,8 @@ export default function ChatView(props: ChatViewProps) {
                   )
                 : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+              // Atlas's name and status hang below the header, over the conversation.
+              isAtlasConversation && "z-20",
             )}
           >
             {isElectron && rightPanelControlsAtRoot ? (
@@ -4212,6 +4228,7 @@ export default function ChatView(props: ChatViewProps) {
             {isAtlasConversation ? (
               <AtlasChatHeader
                 threadRef={activeThreadRef}
+                status={atlasPresenceStatus}
                 rightPanelOpen={inlineRightPanelOwnsTitleBar}
               />
             ) : (
@@ -4317,24 +4334,11 @@ export default function ChatView(props: ChatViewProps) {
                   isWorking={isWorking}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
-                  awaitingUser={
-                    activePendingApproval !== null
-                      ? "approval"
-                      : activePendingUserInput !== null ||
-                          // A secret request has no runtime request; the shell carries it.
-                          activeThreadShell?.hasPendingUserInput === true
-                        ? "input"
-                        : null
-                  }
+                  awaitingUser={awaitingUser}
                   awaitingRequestId={
                     activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
                   }
                   activeTurnStartedAt={activeWorkStartedAt}
-                  providerStartingLabel={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? messages(providerStartingRun.providerStartingLabelMsg)
-                      : null
-                  }
                   worktreeSetup={worktreeSetup}
                   onCancelWorktreeSetup={onCancelWorktreeSetupStable}
                   retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}

@@ -16,6 +16,7 @@
     "start:marketing": "vp run --filter @t3tools/marketing preview",
     "icons:export": "node scripts/export-brand-icons.ts",
     "icons:check": "node scripts/export-brand-icons.ts --check",
+    "atlas-mark:render": "node scripts/render-atlas-mark.ts",
     "html-render:generate": "node scripts/generate-html-render.ts",
     "i18n:check": "node scripts/i18n-check.ts",
     "licenses:sync": "node scripts/sync-third-party-license-notices.ts",

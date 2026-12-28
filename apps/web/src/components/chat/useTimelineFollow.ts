@@ -12,6 +12,7 @@ import {
 import { type LegendListRef } from "@legendapp/list/react";
 import {
   CHAT_TIMELINE_ANCHOR_OFFSET,
+  timelineTopInset,
   timelineContentOverflowsViewport,
   readTimelinePosition,
   observeTimelineRun,
@@ -325,7 +326,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   const timelineRealContentOverflowsViewport = () =>
     timelineContentOverflowsViewport(legendListRef.current?.getState(), {
       composerInset: composerTimelineInset,
-      anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET,
+      anchorOffset: CHAT_TIMELINE_ANCHOR_OFFSET + timelineTopInset(activeThreadKey),
     });
   const pageScrollControllerRef = useRef<ReturnType<typeof createPageScrollController> | null>(
     null,
@@ -509,7 +510,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
             index: anchorIndex,
             animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
             viewPosition: 0,
-            viewOffset: CHAT_LIST_ANCHOR_OFFSET,
+            viewOffset: CHAT_LIST_ANCHOR_OFFSET + timelineTopInset(activeThreadKey),
           })
           .then(() => {
             releaseHold();

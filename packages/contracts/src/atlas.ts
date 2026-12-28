@@ -38,12 +38,13 @@ export const ATLAS_NATIVE_TOOL_ACTIONS = {
 } as const satisfies Readonly<Record<string, ReadonlyArray<string>>>;
 
 /**
- * The agent's reaction and sources tools. Shaped like Atlas Tool names so every provider's prefix
- * parses the same way, but they are part of the conversation: clients show the reaction and the
- * Sources section, never a tool row.
+ * The agent's reaction, sources and status tools. Shaped like Atlas Tool names so every provider's
+ * prefix parses the same way, but they are part of the conversation: clients show the reaction, the
+ * Sources section and the status under Atlas's name, never a tool row.
  */
 export const ATLAS_REACT_TOOL_NAME = "atlas_message_react";
 export const ATLAS_SOURCES_TOOL_NAME = "atlas_message_sources";
+export const ATLAS_STATUS_TOOL_NAME = "atlas_message_status";
 
 export const isAtlasMessageToolCall = (call: { readonly toolId: string }): boolean =>
   call.toolId === "message";
@@ -61,6 +62,62 @@ export const AtlasSource = Schema.Struct({
   excerpt: Schema.optional(Schema.String),
 });
 export type AtlasSource = typeof AtlasSource.Type;
+
+/** Lucide icon names Atlas can put beside its status. Clients map each one to its icon. */
+export const ATLAS_STATUS_ICONS = [
+  "bell",
+  "book-open",
+  "brain",
+  "calculator",
+  "calendar",
+  "chart-line",
+  "clock",
+  "cloud-sun",
+  "code",
+  "credit-card",
+  "database",
+  "download",
+  "eye",
+  "file-text",
+  "folder",
+  "git-pull-request",
+  "globe",
+  "heart",
+  "history",
+  "image",
+  "lightbulb",
+  "link",
+  "list-checks",
+  "mail",
+  "map-pin",
+  "message-circle",
+  "music",
+  "newspaper",
+  "pencil",
+  "plane",
+  "scale",
+  "search",
+  "settings",
+  "shopping-cart",
+  "terminal",
+  "trophy",
+  "users",
+  "utensils",
+  "video",
+] as const;
+export type AtlasStatusIcon = (typeof ATLAS_STATUS_ICONS)[number];
+
+export const ATLAS_STATUS_MAX_CHARS = 60;
+
+/** What Atlas says it is doing, as it passes it to its status tool. */
+export const AtlasStatus = Schema.Struct({
+  icon: Schema.Literals(ATLAS_STATUS_ICONS),
+  text: Schema.String.check(
+    Schema.isMaxLength(ATLAS_STATUS_MAX_CHARS),
+    Schema.isPattern(/^\s*\S.*$/),
+  ),
+});
+export type AtlasStatus = typeof AtlasStatus.Type;
 
 /** One emoji, as clients and agents send it. */
 export const AtlasReactionEmoji = Schema.String.check(

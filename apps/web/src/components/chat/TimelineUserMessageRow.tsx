@@ -173,8 +173,9 @@ const FOLDED_BODY_CLIP_CLASS_NAME = "overflow-hidden rounded-b-2xl";
 const selectShellTitle = (shell: { readonly title: string } | null) =>
   shell === null ? null : shell.title.trim();
 
+// Quiet text in a bubble is mixed from the bubble's own text color, which can differ from the page's.
 const BUBBLE_CHIP_CLASS_NAME =
-  "[&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
+  "[--contrast-muted-foreground:color-mix(in_srgb,var(--contrast-message-foreground)_72%,transparent)] [&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
 
 function UserFileCard({
   file,

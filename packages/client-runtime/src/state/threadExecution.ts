@@ -138,13 +138,11 @@ function latestMatchingRun(
 const ATLAS_STARTING_LABEL = msg("Starting Atlas");
 
 /** A run whose provider has produced nothing yet. Atlas is starting, whichever provider runs it. */
-export const ATLAS_STARTING: Pick<
-  ThreadRunSummary,
-  "providerStartingLabel" | "providerStartingLabelMsg"
-> = {
-  providerStartingLabel: markedTextEnglish([ATLAS_STARTING_LABEL]),
-  providerStartingLabelMsg: ATLAS_STARTING_LABEL,
-};
+const ATLAS_STARTING: Pick<ThreadRunSummary, "providerStartingLabel" | "providerStartingLabelMsg"> =
+  {
+    providerStartingLabel: markedTextEnglish([ATLAS_STARTING_LABEL]),
+    providerStartingLabelMsg: ATLAS_STARTING_LABEL,
+  };
 
 // A session shared by several threads names the one thread its phase describes.
 function startupPhaseFor(

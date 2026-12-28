@@ -71,6 +71,19 @@ Clients join both per run, one entry per page. Neither is derived in the client:
 make a link a citation, and that supply titles and excerpts, are work items a history page may leave
 out. Replies from before this was stored have no Sources section.
 
+## Status
+
+The line under Atlas's name comes from `atlas_message_status`, another conversation tool whose row
+clients drop. The call is already a stored turn item, so the client reads the newest one of the
+running run and nothing else is saved: it survives a reload, and it ends with the run. The app adds
+only what the agent cannot say in time: starting, thinking, writing while text streams, and waiting
+for the user. The prompt asks for the call beside the work it describes, since a call on its own
+costs a model round trip.
+
+The 3D mark above it is a strip of frames rendered by
+[`render-atlas-mark.ts`](../../scripts/render-atlas-mark.ts), not a live 3D scene, which would
+repaint for as long as Atlas works.
+
 ## History storage
 
 Messages live in the harness's message projection with ids and timestamps, and the timeline pages

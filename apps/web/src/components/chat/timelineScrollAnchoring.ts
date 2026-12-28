@@ -32,10 +32,20 @@ export function observeTimelineRun(
   }
   return { observation, anchorMessageId: input.messageId };
 }
-import type { RunAttemptId } from "@t3tools/contracts";
+import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import { isAtlasThreadId, type RunAttemptId } from "@t3tools/contracts";
 
 // Match the titlebar fade inset so draft promotion preserves the first row's position.
 export const CHAT_TIMELINE_ANCHOR_OFFSET = 24;
+
+/** Room at the top for `AtlasPresence`, which hangs this far over Atlas's conversation. */
+const ATLAS_PRESENCE_INSET = 44;
+
+/** How much further down rows brought to the top of a thread's timeline stop. */
+export function timelineTopInset(threadKey: string | null): number {
+  const ref = threadKey === null ? null : parseScopedThreadKey(threadKey);
+  return ref !== null && isAtlasThreadId(ref.threadId) ? ATLAS_PRESENCE_INSET : 0;
+}
 
 export type TimelineScrollMode = "following-end" | "anchoring-new-turn" | "free-scrolling";
 

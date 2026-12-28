@@ -255,12 +255,12 @@ function UserMessagePreviewAnnotationDetails(props: {
         </div>
       )}
       <div className="min-w-0 px-3 py-2.5">
-        <div className="text-message-foreground text-xs font-medium" dir={textDirection(pageLabel)}>
+        <div className="text-foreground text-xs font-medium" dir={textDirection(pageLabel)}>
           {pageLabel}
         </div>
         {props.record.comment ? (
           <div
-            className="mt-1 whitespace-pre-wrap wrap-break-word text-sm"
+            className="mt-1 whitespace-pre-wrap wrap-break-word text-sm text-foreground"
             dir={textDirection(props.record.comment)}
           >
             {props.record.comment}
@@ -288,7 +288,7 @@ function UserMessagePreviewAnnotationDetails(props: {
                   className="min-w-0"
                 >
                   <div className="flex min-w-0 items-center gap-2 text-xs">
-                    <code className="truncate text-message-foreground">
+                    <code className="truncate text-foreground">
                       {element.selector || `<${element.tagName}>`}
                     </code>
                     {sourceLabel ? (
@@ -323,7 +323,7 @@ function UserMessageElementDetails({
     <div className="max-w-full overflow-hidden rounded-lg border border-border/70 bg-background/70">
       <div className="border-b border-border/70 px-3 py-2.5">
         <div
-          className="truncate text-message-foreground text-xs font-medium"
+          className="truncate text-foreground text-xs font-medium"
           dir={textDirection(pageLabel)}
         >
           {pageLabel}
@@ -332,7 +332,7 @@ function UserMessageElementDetails({
       </div>
       <div className="space-y-2 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2 text-xs">
-          <code className="truncate text-message-foreground">
+          <code className="truncate text-foreground">
             {record.selector || `<${record.tagName}>`}
           </code>
           {sourceLabel ? (

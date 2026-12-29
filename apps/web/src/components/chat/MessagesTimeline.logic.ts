@@ -60,6 +60,7 @@ import {
   workEntryIndicatesToolNeutralStatus,
   workLogEntryIsToolLike,
   type AtlasToolActivityStatus,
+  type AtlasToolCallDetailTarget,
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
@@ -830,7 +831,13 @@ export interface AtlasToolRowCall {
   readonly actionId: string;
   readonly input: unknown;
   readonly output: unknown;
+  readonly detail?: AtlasToolCallDetailTarget;
 }
+
+const isSameAtlasToolCall = (left: AtlasToolRowCall, right: AtlasToolRowCall | undefined) =>
+  right !== undefined &&
+  left.detail?.revision === right.detail?.revision &&
+  shallow({ ...left, detail: undefined }, { ...right, detail: undefined });
 
 export interface StableMessagesTimelineRowsState {
   byId: ReadonlyMap<string, number>;
@@ -2798,6 +2805,7 @@ export function deriveMessagesTimelineRows(
         actionId: timelineEntry.actionId,
         input: timelineEntry.input,
         output: timelineEntry.output,
+        ...(timelineEntry.detail === undefined ? {} : { detail: timelineEntry.detail }),
       };
       const previous = nextRows.at(-1);
       if (
@@ -3550,7 +3558,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.toolId === bt.toolId &&
         a.status === bt.status &&
         a.calls.length === bt.calls.length &&
-        a.calls.every((call, index) => shallow(call, bt.calls[index]))
+        a.calls.every((call, index) => isSameAtlasToolCall(call, bt.calls[index]))
       );
     }
 

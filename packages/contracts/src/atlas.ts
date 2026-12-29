@@ -35,6 +35,7 @@ export const parseAtlasToolMcpName = (
  */
 export const ATLAS_NATIVE_TOOL_ACTIONS = {
   web: ["search", "open"],
+  code: ["read", "search", "write", "edit", "execute"],
 } as const satisfies Readonly<Record<string, ReadonlyArray<string>>>;
 
 /** Fusion's modes, from the lightest to the most capable. Each runs its own model. */

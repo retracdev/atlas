@@ -25,7 +25,10 @@ import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-lo
 import { classifyToolActivity, collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@t3tools/shared/toolActivityCopy";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
+import {
+  turnItemDetailRevision,
+  turnItemNeedsDetailFetch,
+} from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import { resolveAtlasToolCall, resolveNativeAtlasToolCall } from "@t3tools/shared/atlasToolCall";
 import {
@@ -113,6 +116,12 @@ export type TimelineAttempt = Pick<
   "id" | "runId" | "attemptOrdinal" | "rootNodeId" | "status" | "completedAt"
 >;
 
+export interface AtlasToolCallDetailTarget {
+  readonly threadId: ThreadId;
+  readonly itemId: TurnItemId;
+  readonly revision: string;
+}
+
 export type AtlasToolActivityStatus = "running" | "completed" | "failed" | "cancelled";
 
 /** An Atlas Tool reports failure as an MCP error result, so a "completed" call can still have failed. */
@@ -133,12 +142,21 @@ function atlasToolActivityStatus(
   }
 }
 
-/** What a tool row shows when opened. A web search has no raw call, so its query stands in. */
-function atlasToolCallDetails(item: OrchestrationV2TurnItem): {
+/** What a tool row shows when opened. Only MCP calls have a raw call; for others the gist stands in. */
+export function atlasToolCallDetails(item: OrchestrationV2TurnItem): {
   readonly input?: unknown;
   readonly output?: unknown;
 } {
   if (item.type === "dynamic_tool") return item;
+  if (item.type === "command_execution") return { input: item.input, output: item.output };
+  if (item.type === "file_search") return { input: item.pattern, output: item.results };
+  if (item.type === "file_change") {
+    const paths = item.changes?.map((change) => change.path) ?? [];
+    return {
+      input: paths.length > 1 ? paths.join("\n") : item.fileName,
+      output: item.diffStr ?? item.newStr,
+    };
+  }
   if (item.type !== "web_search") return {};
   const [first, ...more] = item.patterns ?? [];
   return {
@@ -179,6 +197,8 @@ export type TimelineEntry = (
       readonly status: AtlasToolActivityStatus;
       readonly input: unknown;
       readonly output: unknown;
+      /** Set when the rest of the call stays on the server until the row is opened. */
+      readonly detail?: AtlasToolCallDetailTarget;
     }
   | {
       readonly id: string;
@@ -901,7 +921,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       item.deferredWork !== undefined
         ? null
         : item.type === "dynamic_tool"
-          ? resolveAtlasToolCall(item.toolName)
+          ? (resolveAtlasToolCall(item.toolName) ?? resolveNativeAtlasToolCall(item))
           : resolveNativeAtlasToolCall(item);
     // The reaction shows on the user's message, and the sources under the answer.
     if (atlasToolCall !== null && isAtlasMessageToolCall(atlasToolCall)) {
@@ -918,9 +938,21 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         runId: item.runId,
         toolId: atlasToolCall.toolId,
         actionId: atlasToolCall.actionId,
-        status: atlasToolActivityStatus(item.status, output),
+        status: atlasToolActivityStatus(
+          item.status,
+          item.type === "dynamic_tool" ? output : undefined,
+        ),
         input: callInput,
         output,
+        ...(atlasToolCall.toolId === "code" && turnItemNeedsDetailFetch(item)
+          ? {
+              detail: {
+                threadId: row.sourceThreadId,
+                itemId: row.sourceItemId,
+                revision: turnItemDetailRevision(item),
+              },
+            }
+          : {}),
         ...attemptMetadata,
       });
       const card =

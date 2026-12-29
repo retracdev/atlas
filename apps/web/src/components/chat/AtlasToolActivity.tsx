@@ -10,7 +10,8 @@ import {
 import { use } from "react";
 
 import { cn } from "~/lib/utils";
-import type { AtlasToolActivityStatus } from "../../session-logic";
+import { atlasToolCallDetails, type AtlasToolActivityStatus } from "../../session-logic";
+import { useTurnItemDetail } from "../../state/queries";
 import { usePreparedConnection } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
 import {
@@ -120,6 +121,20 @@ function StatusMark({ status }: { readonly status: AtlasToolActivityStatus }) {
         </span>
       );
   }
+}
+
+/** Long results load once the row is opened, which is when this mounts. */
+function CallDetails({ call }: { readonly call: AtlasToolRowCall }) {
+  const ctx = use(TimelineRowCtx);
+  const fetched = useTurnItemDetail(
+    call.detail === undefined
+      ? null
+      : { environmentId: ctx.activeThreadEnvironmentId, ...call.detail },
+    ctx.turnItemSource?.detail,
+  );
+  const item = fetched.data?.item;
+  const { input, output } = item ? atlasToolCallDetails(item) : call;
+  return <RawDetails input={input} output={output} />;
 }
 
 function RawDetails({ input, output }: { readonly input: unknown; readonly output: unknown }) {
@@ -238,7 +253,7 @@ function StackedCall({
         />
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <RawDetails input={call.input} output={call.output} />
+        <CallDetails call={call} />
       </CollapsiblePanel>
     </Collapsible>
   );
@@ -289,8 +304,8 @@ export function AtlasToolActivityTimelineRow({
         <BrowserRowActivity threadRef={threadRef} />
       ) : null}
       <CollapsiblePanel>
-        {count === 1 ? (
-          <RawDetails input={row.calls[0]?.input} output={row.calls[0]?.output} />
+        {count === 1 && row.calls[0] !== undefined ? (
+          <CallDetails call={row.calls[0]} />
         ) : (
           <div className="mt-0.5 pl-8.5">
             {row.calls.map((call) => (

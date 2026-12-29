@@ -1,5 +1,9 @@
 # Atlas changelog
 
+## Next
+
+- Say hello to Code. When Atlas works with files or runs something for you, you'll see it as its own tool, just like Web or Memory. Tap it to see exactly what Atlas did.
+
 ## 2026.12.6 (2026-12-29)
 
 - Coding now gets Atlas's most powerful level. With Fusion on, Atlas steps up to Advanced Work before it writes or runs code, and keeps the lighter levels for simple things.

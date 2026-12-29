@@ -351,7 +351,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const first = yield* loadTools({ dataDir });
       assert.deepStrictEqual(
         first.catalog.map((tool) => tool.id),
-        ["browser", "changelog", "history", "memory", "sports", "web"],
+        ["browser", "changelog", "history", "memory", "sports", "code", "web"],
       );
       const memory = (tools: typeof first, actionId: string, input: unknown) =>
         callTool(tools, "memory")(actionId, input);

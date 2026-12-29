@@ -5,7 +5,7 @@ Atlas Tools give Atlas abilities beyond conversation: remembering things, search
 There are two kinds:
 
 - **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations. Changelog (`changelog/`) is the smallest one.
-- **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation.
+- **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation; Code (`code/`) is the other one.
 
 Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards). Browser (`browser/`) is the reference for a tool that puts a service of the server in the model's hands.
 
@@ -110,7 +110,7 @@ export default defineAtlasTool(({ Schema }) => ({
 ```
 
 3. Add `tools/<id>/icon.png` and a short `tools/<id>/README.md`.
-4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded browser, changelog, history, memory, sports, weather, web`.
+4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded browser, changelog, code, history, memory, sports, weather, web`.
 
 No change to Atlas Core is needed: not to the server, the web app, the prompt, or a list of tools.
 
@@ -294,7 +294,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 - Memory: `memory/README.md`, `memory/tool.ts`, `memory/store.ts`
 - History: `history/README.md`, `history/tool.ts`
 - Changelog: `changelog/README.md`, `changelog/tool.ts`
-- Web (native): `web/README.md`, `web/tool.ts`
+- Web and Code (native): `web/README.md`, `web/tool.ts`, `code/README.md`, `code/tool.ts`
 - Sports (REST API and cards): `sports/README.md`, `sports/tool.ts`
 - Browser (server capability): `browser/README.md`, `browser/tool.ts`
 - The SDK: `sdk.ts`

@@ -45,6 +45,10 @@ Atlas has tools it uses on its own when they help. Each use appears in the conve
 
 Atlas searches the web and opens pages with whatever the model you picked offers, so there is no separate search service to set up. Tap a use to see what it searched for or opened. A model without web access can't use it.
 
+### Code
+
+When Atlas reads, writes or searches files, or runs a command, it shows as Code, with what it did: Read, Search, Write, Edit or Execute. Tap a use to see the file or command and what came back. With [Fusion](#fusion) on, writing or running code needs Advanced Work.
+
 ### Browser
 
 Atlas has a browser of its own for sites it has to use rather than read: filling in a form, comparing options, or working in an account you are signed in to. It runs on the computer Atlas runs on, separate from your own browser.

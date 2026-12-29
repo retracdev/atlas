@@ -1,5 +1,6 @@
 import {
   type ATLAS_NATIVE_TOOL_ACTIONS,
+  isAtlasThreadId,
   type OrchestrationV2TurnItem,
   parseAtlasToolMcpName,
 } from "@t3tools/contracts";
@@ -53,6 +54,40 @@ type NativeToolCallRef = {
   };
 }[keyof typeof ATLAS_NATIVE_TOOL_ACTIONS];
 
+/** Names providers give the file tools their adapters report as plain tool calls. */
+const FILE_TOOL_ACTIONS: Readonly<Record<string, "read" | "search">> = {
+  read: "read",
+  glob: "search",
+  grep: "search",
+  list: "search",
+  ls: "search",
+};
+
+function codeAction(
+  item: OrchestrationV2TurnItem,
+): (typeof ATLAS_NATIVE_TOOL_ACTIONS)["code"][number] | undefined {
+  switch (item.type) {
+    case "command_execution":
+      return "execute";
+    case "file_search":
+      return "search";
+    case "file_change": {
+      const operations = item.changes?.map((change) => change.operation) ?? [item.operation];
+      return operations.length > 0 &&
+        operations.every((operation) => operation === "create" || operation === "add")
+        ? "write"
+        : "edit";
+    }
+    case "dynamic_tool":
+      // An image the model looked at keeps its preview.
+      return item.viewedImagePath === undefined
+        ? FILE_TOOL_ACTIONS[item.toolName?.toLowerCase() ?? ""]
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * The native Atlas Tool a turn item belongs to, or null. Adapters have already turned each
  * provider's own events into these items, so nothing here depends on the provider.
@@ -60,7 +95,11 @@ type NativeToolCallRef = {
 export function resolveNativeAtlasToolCall(
   item: OrchestrationV2TurnItem,
 ): NativeToolCallRef | null {
-  if (item.type !== "web_search") return null;
+  if (item.type !== "web_search") {
+    // Threads doing coding work keep the rows made for it.
+    const actionId = isAtlasThreadId(item.threadId) ? codeAction(item) : undefined;
+    return actionId === undefined ? null : { toolId: "code", actionId };
+  }
   const opened =
     item.action === undefined
       ? /^https?:\/\/\S+$/i.test(item.patterns?.[0] ?? "")

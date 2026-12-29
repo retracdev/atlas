@@ -1,5 +1,9 @@
 # Atlas changelog
 
+## Next
+
+- Coding now gets Atlas's most powerful level. With Fusion on, Atlas steps up to Advanced Work before it writes or runs code, and keeps the lighter levels for simple things.
+
 ## 2026.12.5 (2026-12-29)
 
 - Meet Fusion. Atlas now picks the right brain for the job: quick when you're just chatting, and more powerful when there's real work to do. You'll see it switch as you talk. Turn it on in Settings → Fusion.

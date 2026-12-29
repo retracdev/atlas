@@ -79,10 +79,8 @@ export const atlasModeRequestText = (
 const MODE_USES: Readonly<Record<AtlasMode, string>> = {
   chatting:
     "everyday conversation, quick questions and lookups: Memory, History, Sports and web searches.",
-  moderate:
-    "tasks with several steps, work on websites, and reading or writing files and documents.",
-  advanced:
-    "demanding work: writing or running code, research across many sources, long or hard problems.",
+  moderate: "tasks with several steps, work on websites, and reading or writing documents.",
+  advanced: "all coding and code execution, research across many sources, long or hard problems.",
 };
 
 export interface AtlasModeTool {
@@ -108,6 +106,11 @@ export function renderAtlasMode(input: {
       return `- ${ATLAS_MODE_NAMES[candidate]} (${candidate}): ${MODE_USES[candidate]}${tools}`;
     }),
   ];
+  if (mode !== "advanced") {
+    lines.push(
+      `Running code needs ${ATLAS_MODE_NAMES.advanced}: writing, editing, testing or debugging code, running scripts or programs, installing packages, git, and changing the system or its services. Here you may only run a single basic command that changes nothing, such as listing a folder, reading a file, checking the date or disk space, or a quick calculation. If that is not enough, the request belongs in ${ATLAS_MODE_NAMES.advanced}; do not work around it with more small commands. Calling your tools is not running code, even when you call them from a script.`,
+    );
+  }
   const locked = input.tools.filter((tool) => !atlasModeCovers(mode, tool.mode));
   const lockedNames = locked
     .map((tool) => `${tool.displayName} (${ATLAS_MODE_NAMES[tool.mode]})`)

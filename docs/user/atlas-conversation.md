@@ -94,7 +94,7 @@ There are three modes, each with its own model:
 
 - **Chatting** for conversation, quick questions and lookups.
 - **Moderate Work** for tasks with several steps, documents, and work on websites. Atlas needs at least this mode to use its [Browser](#browser).
-- **Advanced Work** for code, in-depth research and long problems.
+- **Advanced Work** for in-depth research, long problems, and anything that writes or runs code. The other modes only run basic commands, such as listing a folder.
 
 With **Auto**, Atlas decides. When a message needs a more capable mode, it switches right away and that mode answers you. When you are only chatting again, it goes back for your next message, and it also starts over in Chatting after 30 minutes without messages. Each switch shows in the conversation. To stay in one mode, choose it next to Fusion in the model picker; Atlas then can't leave it, and tells you when a request needs another.
 

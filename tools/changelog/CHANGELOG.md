@@ -1,6 +1,6 @@
 # Atlas changelog
 
-## Next
+## 2026.12.5 (2026-12-29)
 
 - Meet Fusion. Atlas now picks the right brain for the job: quick when you're just chatting, and more powerful when there's real work to do. You'll see it switch as you talk. Turn it on in Settings → Fusion.
 - You're still in charge. Have Atlas ask before it steps up to something more powerful, keep it on one level, or choose which AI model it uses for each kind of work.

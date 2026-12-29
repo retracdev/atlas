@@ -1,6 +1,6 @@
 # Atlas changelog
 
-## Next
+## 2026.12.8 (2026-12-29)
 
 - Atlas has its own email address. Set it up in Settings → Connectors: tap AgentMail, paste your key, and you're done. Then ask Atlas to write to someone, or have people write to Atlas.
 - Meet Autonomy. Atlas can now help without being asked first. When an email comes in, Atlas reads it, answers if you've allowed that, and shows you what it did right in your conversation. When it isn't sure, it asks you.

@@ -1,6 +1,6 @@
 # Atlas changelog
 
-## Next
+## 2026.12.7 (2026-12-29)
 
 - Say hello to Code. When Atlas works with files or runs something for you, you'll see it as its own tool, just like Web or Memory. Tap it to see exactly what Atlas did.
 

@@ -1,9 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- a one-shot renderer; synchronous Node APIs keep it small.
 /**
- * Renders the 3D Atlas mark in the chat header: the outline of `assets/prod/logo.svg`, extruded
- * with rounded edges and turned half a revolution (it looks the same from behind). The frames sit
- * side by side in one image, which the header slides through with a composited CSS animation, so
- * the browser needs no 3D engine. Run `vp run atlas-mark:render` after changing the model.
+ * Renders `assets/prod/logo.svg` in 3D, turned half a revolution (it looks the same from behind).
+ * The chat header slides through a strip of the frames with a composited CSS animation. The large
+ * copy is an animated image: a strip that size is wider than phones can put in one layer.
+ * Run `vp run atlas-mark:render` after changing the model.
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -13,7 +13,11 @@ import sharp from "sharp";
 
 /** The keyframes in `index.css` and the width in `AtlasMark.tsx` count these frames. */
 const TURN_FRAMES = 44;
-const FRAME_SIZE = 144;
+const STRIP_FRAME_SIZE = 144;
+const LARGE_FRAME_SIZE = 384;
+/** Matches the `atlas-mark-turn` animation: half a turn, then a rest. */
+const TURN_MS = 1488;
+const REST_MS = 912;
 const SAMPLES = 3;
 
 const REST_YAW = -0.44;
@@ -132,7 +136,7 @@ function shade(normal: Vec3, view: Vec3, height: number, occlusion: number): Vec
   ];
 }
 
-function renderFrame(yaw: number, pitch: number): Buffer {
+function renderFrame(yaw: number, pitch: number, size: number): Buffer {
   const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
   // Rotations are orthogonal, so the inverse is the transpose: rays move into the mark's space.
   const toMark = ([x, y, z]: Vec3): Vec3 => {
@@ -146,13 +150,13 @@ function renderFrame(yaw: number, pitch: number): Buffer {
     return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
   };
   const origin = toMark([0, 0, CAMERA_DISTANCE]);
-  const pixels = Buffer.alloc(FRAME_SIZE * FRAME_SIZE * 4);
-  for (let row = 0; row < FRAME_SIZE; row++) {
-    for (let column = 0; column < FRAME_SIZE; column++) {
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
       let [red, green, blue, hits] = [0, 0, 0, 0];
       for (let sample = 0; sample < SAMPLES * SAMPLES; sample++) {
-        const px = (column + ((sample % SAMPLES) + 0.5) / SAMPLES) / FRAME_SIZE;
-        const py = (row + (Math.floor(sample / SAMPLES) + 0.5) / SAMPLES) / FRAME_SIZE;
+        const px = (column + ((sample % SAMPLES) + 0.5) / SAMPLES) / size;
+        const py = (row + (Math.floor(sample / SAMPLES) + 0.5) / SAMPLES) / size;
         const worldRay = normalize([(px * 2 - 1) * FIELD, (1 - py * 2) * FIELD, -CAMERA_DISTANCE]);
         const ray = toMark(worldRay);
         let travelled = CAMERA_DISTANCE - 1.6;
@@ -194,7 +198,7 @@ function renderFrame(yaw: number, pitch: number): Buffer {
         hits += 1;
       }
       if (hits === 0) continue;
-      const at = (row * FRAME_SIZE + column) * 4;
+      const at = (row * size + column) * 4;
       const encode = (value: number) => Math.round((value / hits) ** (1 / 1.5) * 255);
       pixels[at] = encode(red);
       pixels[at + 1] = encode(green);
@@ -209,29 +213,58 @@ function renderFrame(yaw: number, pitch: number): Buffer {
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 // The last frame repeats the first, so the mark can rest between turns.
-const frames = Array.from({ length: TURN_FRAMES + 1 }, (_, index) => {
-  const progress = index / TURN_FRAMES;
-  return {
-    input: renderFrame(
+const renderTurn = (size: number) =>
+  Array.from({ length: TURN_FRAMES + 1 }, (_, index) => {
+    const progress = index / TURN_FRAMES;
+    return renderFrame(
       REST_YAW + ease(progress) * Math.PI,
       PITCH - Math.sin(progress * Math.PI) * 0.12,
-    ),
-    raw: { width: FRAME_SIZE, height: FRAME_SIZE, channels: 4 as const },
-    left: index * FRAME_SIZE,
-    top: 0,
-  };
-});
+      size,
+    );
+  });
 
-const output = process.argv[2] ?? NodePath.join(root, "apps/web/src/assets/atlas-mark-turn.webp");
+const assets = process.argv[2] ?? NodePath.join(root, "apps/web/src/assets");
+const report = (output: string) =>
+  console.log(`${output}: ${TURN_FRAMES + 1} frames, ${NodeFS.statSync(output).size} bytes`);
+
+const strip = NodePath.join(assets, "atlas-mark-turn.webp");
 await sharp({
   create: {
-    width: FRAME_SIZE * frames.length,
-    height: FRAME_SIZE,
+    width: STRIP_FRAME_SIZE * (TURN_FRAMES + 1),
+    height: STRIP_FRAME_SIZE,
     channels: 4,
     background: { r: 0, g: 0, b: 0, alpha: 0 },
   },
 })
-  .composite(frames)
+  .composite(
+    renderTurn(STRIP_FRAME_SIZE).map((input, index) => ({
+      input,
+      raw: { width: STRIP_FRAME_SIZE, height: STRIP_FRAME_SIZE, channels: 4 as const },
+      left: index * STRIP_FRAME_SIZE,
+      top: 0,
+    })),
+  )
   .webp({ quality: 88, alphaQuality: 95, effort: 6 })
-  .toFile(output);
-console.log(`${output}: ${frames.length} frames, ${NodeFS.statSync(output).size} bytes`);
+  .toFile(strip);
+report(strip);
+
+const large = NodePath.join(assets, "atlas-mark-large.webp");
+await sharp(Buffer.concat(renderTurn(LARGE_FRAME_SIZE)), {
+  raw: {
+    width: LARGE_FRAME_SIZE,
+    height: LARGE_FRAME_SIZE * (TURN_FRAMES + 1),
+    channels: 4,
+    pageHeight: LARGE_FRAME_SIZE,
+  },
+})
+  .webp({
+    quality: 82,
+    alphaQuality: 90,
+    effort: 6,
+    loop: 0,
+    delay: Array.from({ length: TURN_FRAMES + 1 }, (_, index) =>
+      index === TURN_FRAMES ? REST_MS : Math.round(TURN_MS / TURN_FRAMES),
+    ),
+  })
+  .toFile(large);
+report(large);

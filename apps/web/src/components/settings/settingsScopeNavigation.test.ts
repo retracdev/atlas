@@ -78,15 +78,13 @@ function createSettingsRouter(initialEntry = "/settings/general") {
 }
 
 describe("settings scope navigation", () => {
-  it.each([
-    ["/settings", "/settings/general"],
-    ["/settings/", "/settings/general"],
-    ["/settings/integrations/", "/settings/browser"],
-  ])("redirects %s to %s", (pathname, to) => {
-    const location = { pathname, hash: "" } as ParsedLocation;
-    expect(() => redirectSettingsEntry({ location })).toThrow(
-      expect.objectContaining({ options: expect.objectContaining({ to }) }),
+  it("redirects a moved page but leaves /settings to Atlas", () => {
+    const enter = (pathname: string) => () =>
+      redirectSettingsEntry({ location: { pathname, hash: "" } as ParsedLocation });
+    expect(enter("/settings/integrations/")).toThrow(
+      expect.objectContaining({ options: expect.objectContaining({ to: "/settings/browser" }) }),
     );
+    expect(enter("/settings/")).not.toThrow();
   });
 
   it("sends a root settings link to the page that holds its anchor", async () => {

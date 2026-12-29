@@ -379,6 +379,7 @@ import {
   PreviewSessionSnapshot,
 } from "./preview.ts";
 import { AtlasBrowserCommand, AtlasBrowserError, AtlasBrowserState } from "./atlasBrowser.ts";
+import { AtlasUpdateError, AtlasUpdateState } from "./atlasUpdate.ts";
 import {
   DeviceActionInput,
   DeviceCloseInput,
@@ -632,6 +633,8 @@ export const WS_METHODS = {
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
   atlasBrowserCommand: "atlasBrowser.command",
+  atlasUpdateCheck: "atlasUpdate.check",
+  atlasUpdateStart: "atlasUpdate.start",
   previewStopLocalServer: "preview.stopLocalServer",
 
   deviceConfigure: "device.configure",
@@ -812,6 +815,7 @@ export const WS_METHODS = {
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
   subscribeAtlasBrowser: "subscribeAtlasBrowser",
+  subscribeAtlasUpdate: "subscribeAtlasUpdate",
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
@@ -2278,6 +2282,25 @@ const WsSubscribeAtlasBrowserRpc = Rpc.make(WS_METHODS.subscribeAtlasBrowser, {
   stream: true,
 });
 
+const WsAtlasUpdateCheckRpc = Rpc.make(WS_METHODS.atlasUpdateCheck, {
+  payload: Schema.Struct({}),
+  success: AtlasUpdateState,
+  error: Schema.Union([AtlasUpdateError, EnvironmentAuthorizationError]),
+});
+
+/** Installs `version` and restarts the server. Returns once the update has begun. */
+const WsAtlasUpdateStartRpc = Rpc.make(WS_METHODS.atlasUpdateStart, {
+  payload: Schema.Struct({ version: Schema.String }),
+  error: Schema.Union([AtlasUpdateError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribeAtlasUpdateRpc = Rpc.make(WS_METHODS.subscribeAtlasUpdate, {
+  payload: Schema.Struct({}),
+  success: AtlasUpdateState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribePreviewEventsRpc = Rpc.make(WS_METHODS.subscribePreviewEvents, {
   payload: Schema.Struct({}),
   success: PreviewEvent,
@@ -3033,6 +3056,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewReportStatusRpc,
   WsAtlasBrowserCommandRpc,
   WsSubscribeAtlasBrowserRpc,
+  WsAtlasUpdateCheckRpc,
+  WsAtlasUpdateStartRpc,
+  WsSubscribeAtlasUpdateRpc,
   WsSubscribePreviewEventsRpc,
   WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,

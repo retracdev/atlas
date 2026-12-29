@@ -8,6 +8,7 @@ import { Spinner } from "../components/ui/spinner";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
+import { AtlasSettings } from "../components/atlasSettings/AtlasSettings";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
@@ -194,7 +195,13 @@ function SettingsContentLayout() {
   );
 }
 
+/** Atlas's settings are `/settings` itself; the pages under it are T3 Code's, kept for now. */
 function SettingsRouteLayout() {
+  const pathname = useRenderedSettingsPathname();
+  return /^\/settings\/?$/.test(pathname) ? <AtlasSettings /> : <LegacySettingsLayout />;
+}
+
+function LegacySettingsLayout() {
   const rawSearch = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();

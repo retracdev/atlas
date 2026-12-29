@@ -553,6 +553,24 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* Atlas's own screens: a very light blue, Inter, and squircle corners where the browser has them. */
+@utility atlas-surface {
+  background: oklch(0.975 0.014 245);
+  font-family: "Inter Variable", Inter, sans-serif;
+  corner-shape: squircle;
+  --contrast-accent: oklch(0.93 0.03 245);
+  --control-radius: 1rem;
+
+  @variant dark {
+    background: oklch(0.235 0.03 255);
+    --contrast-accent: oklch(0.31 0.04 255);
+  }
+
+  & [data-slot="button"] {
+    corner-shape: squircle;
+  }
+}
+
 @utility dropdown-glass {
   --dropdown-glass-surface: var(--popover);
   @supports (color: oklch(from white l c h / 1)) {
@@ -708,6 +726,22 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility atlas-mark-turn {
   animation: atlas-mark-turn 2.4s infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes atlas-mark-spin {
+  to {
+    transform: translateX(calc(-100% * 44 / 45));
+  }
+}
+
+@utility atlas-mark-spin {
+  animation: atlas-mark-spin 1.25s steps(44) 2;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 

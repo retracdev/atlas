@@ -71,19 +71,29 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 - **Test data:** Always copy in (never symlink) and refresh `statev2.sqlite`, not `state.sqlite`. Bring `secrets` / `settings.json` only if the flow under test needs them.
 - **Extra checkouts:** Put `git worktree add` next to this worktree, not in `/tmp`, and remove it when done.
 
-## Deploying Atlas
+## Settings
+
+Atlas's settings are `/settings`, in `apps/web/src/components/atlasSettings`. T3 Code's settings menu is legacy: the pages under `/settings/*` and `apps/web/src/components/settings`, opened from **View Legacy Settings** on About.
+
+- Do not update the legacy settings when a feature is added, changed, or removed. They are kept only until Atlas replaces them. Fix them only where a change breaks the build.
+- The developer says which settings and categories Atlas gets. Do not add any on your own; suggest one in your reply instead.
+
+## Releasing and deploying Atlas
+
+Versions are `year.month.count` (2026.12.3, then 2026.12.4, then 2027.1.1). The easiest way to put a change on the developer's Atlas is a release: once it is on `main`, ask the developer to run the **Release Atlas** workflow in GitHub Actions, then press the update icon in Atlas. Don't run the workflow or bump the version yourself unless asked. How updates work: [18_atlas.md](docs/internals/18_atlas.md#updates). Deploying over SSH, below, is the other option, for when the update button can't be used.
 
 Atlas runs on the developer's own Linux VM as a systemd user service (`atlas.service`, port 3773, data in `~/.atlas`), built from a checkout at `~/atlas`. "Deploy" means updating that VM, never standing Atlas up in WSL, a container, or a local dev server. Target details and how to get access are in the gitignored `LOCAL-AGENTS.md` at the repository root: read it before any deploy, and never commit hostnames, usernames, or credentials.
 
 - Update the VM with `cd ~/atlas && git pull && vp i && vp run --filter t3 build && systemctl --user restart atlas`. `--filter t3` builds only the web app and the server; the full `vp run build` also builds the marketing and docs sites and needs more memory than the VM has to spare.
 - Restarting interrupts running agents, so ask before restarting while the developer may be working.
+- Over SSH, `~/atlas/scripts/atlas-update.sh` installs the newest release the way the button does, including going back if it fails.
 - Never run `t3 update`, `t3 up`, `t3 service install`, or the app's **Update server** against Atlas: they install upstream T3 Code from npm.
 - After a deploy, check `systemctl --user is-active atlas` and that `/` returns 200 on port 3773. Pairing links you mint for checks are real credentials: revoke the session afterwards (`t3 auth session revoke`).
 - Agent CLIs on the VM are the developer's choice; don't install any unless asked.
 
 ## Verifying
 
-- Before you push, run `vp run check:changed`. **Do not run repo-wide checks** (`vp run -r test`) unless asked—CI owns the full suite.
+- Before you push, run `vp run check:changed`. There is no CI yet besides the release workflow, so nothing else catches a mistake. **Do not run repo-wide checks** (`vp run -r test`) unless asked.
 - Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass; without paths it checks the whole workspace in about a minute). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
 - Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [15_testing.md](docs/internals/15_testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client with `test-t3-app`, at desktop and phone widths (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna).

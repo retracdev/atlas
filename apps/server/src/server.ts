@@ -152,6 +152,7 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as AtlasConfig from "./atlas/AtlasConfig.ts";
 import * as AtlasBrowser from "./atlas/browser/AtlasBrowser.ts";
 import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
+import * as AtlasUpdate from "./atlas/update/AtlasUpdate.ts";
 import * as AtlasToolsHttp from "./atlas/tools/AtlasToolsHttp.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
@@ -1113,7 +1114,12 @@ const layerMakeRoutes = Layer.mergeAll(
   // Atlas Tools for /mcp (the tools), the WebSocket (their catalog) and their icon route.
   Layer.provide(AtlasTools.layerWithConfig),
   Layer.provide(PreviewAutomationBroker.layer),
-  Layer.provide(ServerSelfUpdate.layer.pipe(Layer.provide(layerDesktopAppUpdate))),
+  Layer.provide(
+    Layer.merge(
+      ServerSelfUpdate.layer.pipe(Layer.provide(layerDesktopAppUpdate)),
+      AtlasUpdate.layer.pipe(Layer.provide(ProcessRunner.layer)),
+    ),
+  ),
   Layer.provide(ProviderMaintenanceRunner.layer),
   Layer.provide(layerCommandReadiness),
   Layer.provide(ServerHttp.layerBrowserApiCors),

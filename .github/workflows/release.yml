@@ -1,0 +1,91 @@
+name: Release Atlas
+
+# Publishes a new version of Atlas. Run it from the Actions tab: running servers then offer the
+# update in the app. The version is the year, the month, and a count within the month.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, such as 2027.1.4. Leave empty for the next one.
+        type: string
+        default: ""
+      dry_run:
+        description: Build everything, but publish nothing.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # Release notes list the commits since the last version.
+          fetch-depth: 0
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Set version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          version="$(node scripts/set-atlas-version.ts "$VERSION")"
+          if git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::Version $version was already released."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "## Atlas $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: vp run --filter t3 build
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          test -f apps/server/dist/client/index.html
+          vp env exec node apps/server/dist/bin.mjs --version | grep -F "$VERSION"
+          tar -C apps/server -czf atlas-server.tar.gz dist
+          sha256sum atlas-server.tar.gz > atlas-server.tar.gz.sha256
+          ls -lh atlas-server.tar.gz
+
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          previous="$(git tag --list 'v20*' --sort=-v:refname --merged HEAD | head -n 1)"
+          if [[ -n "$previous" ]]; then
+            git log --no-merges --format='- %s' "$previous..HEAD" > "$RUNNER_TEMP/notes.md"
+          else
+            echo "The first release of Atlas." > "$RUNNER_TEMP/notes.md"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --no-verify --message "chore(release): v$VERSION" -- \
+            apps/server/package.json apps/web/package.json packages/contracts/package.json
+          git tag "v$VERSION"
+          # Fails without publishing anything if main moved during the build.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
+          # gh makes the release public only after both files are uploaded.
+          gh release create "v$VERSION" atlas-server.tar.gz atlas-server.tar.gz.sha256 \
+            --title "Atlas $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest

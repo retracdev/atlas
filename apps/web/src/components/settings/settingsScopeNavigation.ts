@@ -34,7 +34,8 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
 
 export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {
   const pathname = location.pathname.replace(/\/+$/, "");
-  if (pathname === "/settings") {
+  // Links to one setting predate Atlas's own settings and lead to the legacy page that holds it.
+  if (pathname === "/settings" && location.hash) {
     throw redirect({ to: "/settings/general", hash: true, replace: true });
   }
   const moved = movedSettingsPath(pathname, location.hash);

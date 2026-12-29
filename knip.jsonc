@@ -13,12 +13,7 @@
         ".coderabbit.config.ts",
         // scripts/i18n-untranslated.ts passes it to `vp lint --config`.
         "vite.i18n-audit.config.ts",
-        ".github/scripts/thread-transfer-report.cjs",
-        ".github/scripts/pr-limits.cjs",
-        ".github/scripts/test-delta.cjs",
       ],
-      "vite": { "entry": [".github/**/*.test.cjs"] },
-      "vitest": { "entry": [".github/**/*.test.cjs"] },
     },
     "tools": {
       // Atlas imports each tool's tool.ts by path at startup.
@@ -42,6 +37,8 @@
         "setup-worktree.ts",
         // apps/web/vercel.ts runs this after the hosted web build.
         "apply-web-brand-assets.ts",
+        // The release workflow runs it.
+        "set-atlas-version.ts",
         // Run by hand against a built CLI archive.
         "smoke-cli-archive.ts",
       ],

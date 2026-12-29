@@ -54,7 +54,7 @@ Atlas has a browser of its own for sites it has to use rather than read: filling
 - **Approve.** Before Atlas buys, sends, publishes, agrees to, deletes or changes something important, it shows you exactly what and where, and waits for **Allow once**. If the page changes in between, it asks again.
 - **Stop** ends what Atlas is doing in the browser until your next message.
 
-Tabs and sign-ins are kept when you close Atlas and when the server restarts. To sign out everywhere, use **Settings → Browser → Atlas Browser data**. To keep Atlas from using the browser, turn off **Agent browser access** there.
+Tabs and sign-ins are kept when you close Atlas and when the server restarts. To sign out everywhere, use **Settings → About → View Legacy Settings**, then **Browser → Atlas Browser data**. To keep Atlas from using the browser, turn off **Agent browser access** there.
 
 Websites can contain text meant to mislead an assistant. Atlas is told to ignore it, and the approvals above don't depend on Atlas noticing, but stay signed in only where you are comfortable with that.
 

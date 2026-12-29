@@ -1921,6 +1921,18 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverUpdateProvider,
     }),
     updateServer,
+    atlasUpdate: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:atlas-update",
+      tag: WS_METHODS.subscribeAtlasUpdate,
+    }),
+    checkAtlasUpdate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:atlas-update:check",
+      tag: WS_METHODS.atlasUpdateCheck,
+    }),
+    startAtlasUpdate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:atlas-update:start",
+      tag: WS_METHODS.atlasUpdateStart,
+    }),
     stageServerUpdate: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:stage-update",
       tag: WS_METHODS.serverUpdateServer,

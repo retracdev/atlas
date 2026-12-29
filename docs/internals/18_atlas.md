@@ -127,6 +127,28 @@ narrow: no `_` in a tool id, or names become ambiguous.
 - **Loaded once.** Tools, their config and `disabledTools` are read at startup; changing them needs a
   restart. Settings that shape each turn (`toolContextMaxChars`) are read per turn.
 
+## Updates
+
+Atlas does not use the harness's own updater ([07_server-updates.md](./07_server-updates.md)), which
+installs T3 Code from npm. The [release workflow](../../.github/workflows/release.yml) bumps the
+version, tags it, and attaches the built server and web app to a GitHub release.
+[`AtlasUpdate`](../../apps/server/src/atlas/update/AtlasUpdate.ts) looks for a newer release and runs
+[`atlas-update.sh`](../../scripts/atlas-update.sh), which also works by hand.
+
+- **The checkout stays.** Tools, dependencies and the service unit all live in it, so an update moves
+  it to the release's tag and swaps `apps/server/dist`. It only moves forward along `main`, and
+  refuses a checkout with edited files, so an update never discards work.
+- **Everything that can fail early runs while Atlas still works.** Only `apply` stops the server. It
+  copies the database first and, if the new version does not answer, restores the code, the build and
+  the database together, since the old version may not read a migrated database.
+- **`apply` runs in its own systemd unit.** Stopping `atlas.service` ends every process in its cgroup,
+  which would include the updater.
+- **The update screen polls over HTTP.** It must outlive the WebSocket, and reload the page when the
+  new version answers, because the open page still runs the old web app. The server's state puts the
+  screen in every open tab, not only the one that began the update.
+- Resuming work is the harness's restart continuation, so it depends on
+  `continueThreadsAfterServerUpdate`.
+
 ## Atlas Browser
 
 [`AtlasBrowser`](../../apps/server/src/atlas/browser/AtlasBrowser.ts) is a policy layer over the

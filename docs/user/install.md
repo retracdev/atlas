@@ -43,7 +43,7 @@ A pairing URL works once and expires after 5 minutes. Each browser pairs once an
 vp env exec node apps/server/dist/bin.mjs pair --base-dir ~/.atlas
 ```
 
-Revoke a browser in **Settings → Sharing & access**.
+Revoke a browser in **Settings → About → View Legacy Settings**, under **Sharing & access**.
 
 ## Reach Atlas from anywhere with Tailscale
 
@@ -126,15 +126,23 @@ Chromium's version comes with Atlas, so [updating Atlas](#update) is how it gets
 
 ## Update
 
+When a new version is out, an update icon appears next to the settings icon. Select it and confirm. **Settings → About** also shows your version and checks for a new one. Atlas stops what it is running, updates, and picks the work up again. If the new version doesn't start, Atlas goes back to the one it had. Your data in `~/.atlas` stays.
+
+This needs Atlas to run [as a service](#run-atlas-as-a-service) from an unedited checkout. You can install the newest version from a terminal too:
+
+```sh
+~/atlas/scripts/atlas-update.sh
+```
+
+To run code that isn't released yet, build it yourself:
+
 ```sh
 cd ~/atlas
 git pull
 vp i
-vp run build
+vp run --filter t3 build
 systemctl --user restart atlas.service
 ```
-
-Restarting interrupts running agents, so restart between tasks. Your data in `~/.atlas` stays.
 
 ## Product usage data
 

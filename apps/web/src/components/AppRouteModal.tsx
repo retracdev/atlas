@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
+import { cn } from "../lib/utils";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
@@ -29,10 +30,13 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 export function AppRouteModal({
   label,
   actionsRef,
+  appearance = "page",
   children,
 }: {
   label: string;
   actionsRef?: RefObject<DialogPrimitive.Root.Actions | null>;
+  /** `atlas` floats at every size, over a blurred page, in Atlas's own colors. */
+  appearance?: "page" | "atlas";
   children: ReactNode;
 }) {
   const closeAppModal = useCloseAppModal();
@@ -160,12 +164,21 @@ export function AppRouteModal({
             aria-label={label}
             data-slot="dialog-popup"
             data-app-modal=""
-            className="relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-background max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe text-foreground outline-none transition-[opacity,scale] duration-150 ease-out [-webkit-app-region:no-drag] data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40"
+            className={cn(
+              "relative flex min-h-0 min-w-0 flex-col overflow-hidden text-foreground outline-none [-webkit-app-region:no-drag]",
+              appearance === "page" &&
+                "size-full bg-background transition-[opacity,scale] duration-150 ease-out max-sm:pt-(--app-modal-top-inset) max-sm:pb-safe data-ending-style:scale-[0.985] data-ending-style:opacity-0 data-starting-style:scale-[0.985] data-starting-style:opacity-0 sm:max-h-[60rem] sm:max-w-[80rem] sm:rounded-2xl sm:border sm:shadow-2xl/40",
+              appearance === "atlas" &&
+                "atlas-surface m-4 h-[36rem] max-h-[calc(100dvh-2rem)] w-full max-w-[46rem] rounded-4xl border shadow-2xl/25 transition-[opacity,scale,translate] duration-300 ease-out data-ending-style:translate-y-2 data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-150 data-ending-style:ease-in data-starting-style:translate-y-6 data-starting-style:scale-90 data-starting-style:opacity-0 motion-reduce:transition-[opacity]",
+            )}
           >
             {/* The emptied strip still moves the window, as the titlebar it replaces does. */}
             <div
               aria-hidden
-              className="absolute inset-x-0 top-0 hidden h-(--app-modal-titlebar-height) [-webkit-app-region:drag] max-sm:block"
+              className={cn(
+                "absolute inset-x-0 top-0 hidden h-(--app-modal-titlebar-height) [-webkit-app-region:drag]",
+                appearance === "page" && "max-sm:block",
+              )}
             />
             {children}
             <GlobalVoiceInputIndicator />

@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { AtlasBrowserState, ScopedThreadRef } from "@t3tools/contracts";
+import type { AtlasBrowserState, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { Globe2Icon, SettingsIcon } from "lucide-react";
+import { CircleArrowUpIcon, Globe2Icon, SettingsIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
@@ -10,6 +10,9 @@ import {
   useAtlasBrowserState,
   useAtlasBrowserVisible,
 } from "../atlasBrowser/useAtlasBrowser";
+import { AtlasUpdateDialog } from "../atlasUpdate/AtlasUpdateDialog";
+import { useAtlasUpdateAllowed, useAtlasUpdateState } from "../atlasUpdate/useAtlasUpdate";
+import { AlertDialogTrigger } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { AtlasPresence } from "./AtlasPresence";
@@ -58,6 +61,42 @@ function AtlasBrowserButton({ threadRef }: { readonly threadRef: ScopedThreadRef
   );
 }
 
+/** Only there while a newer version can be installed. */
+function AtlasUpdateButton({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const state = useAtlasUpdateState(environmentId);
+  const allowed = useAtlasUpdateAllowed(environmentId);
+  if (!allowed || state?.installable !== true || state.available === null) return null;
+  const label = gt`Update to v${{ version: state.available }}`;
+  return (
+    <AtlasUpdateDialog
+      environmentId={environmentId}
+      version={state.available}
+      trigger={
+        <SharedTooltipTrigger
+          render={
+            <AlertDialogTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={label}
+                  // A phone has no room for a third button beside the centered mark.
+                  className="max-sm:absolute max-sm:left-3"
+                />
+              }
+            />
+          }
+          label={label}
+          side="bottom"
+        >
+          <CircleArrowUpIcon className="text-success" />
+        </SharedTooltipTrigger>
+      }
+    />
+  );
+}
+
 /** Atlas has one conversation, so its header shows Atlas and leads to Settings, with no thread or project controls. */
 export function AtlasChatHeader({
   threadRef,
@@ -84,6 +123,7 @@ export function AtlasChatHeader({
         status={status !== null && browserNeedsUser ? { kind: "waiting-for-user" } : status}
       />
       {threadRef ? <AtlasBrowserButton threadRef={threadRef} /> : null}
+      {threadRef ? <AtlasUpdateButton environmentId={threadRef.environmentId} /> : null}
       <SharedTooltipTrigger
         render={
           <Button

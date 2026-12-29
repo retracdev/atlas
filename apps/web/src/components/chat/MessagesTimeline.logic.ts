@@ -59,6 +59,7 @@ import {
   workEntryIndicatesToolSuccess,
   workEntryIndicatesToolNeutralStatus,
   workLogEntryIsToolLike,
+  type AtlasNotice,
   type AtlasToolActivityStatus,
   type AtlasToolCallDetailTarget,
   type TimelineEntry,
@@ -114,6 +115,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "atlas-tool" ||
     entry.kind === "atlas-card" ||
     entry.kind === "fusion-switch" ||
+    entry.kind === "atlas-notice" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -788,6 +790,14 @@ type MessagesTimelineRowContent =
       mode: AtlasMode;
     }
   | {
+      kind: "atlas-notice";
+      id: string;
+      createdAt: string;
+      notice: AtlasNotice;
+      /** A turn works on it, right below. */
+      answeredHere: boolean;
+    }
+  | {
       kind: "atlas-card";
       id: string;
       createdAt: string;
@@ -818,7 +828,13 @@ function collectSourcesByRunId(
 ): ReadonlyMap<RunId, ReadonlyArray<ReadonlyArray<AtlasSource>>> {
   const byRun = new Map<RunId, Array<ReadonlyArray<AtlasSource>>>();
   for (const entry of entries) {
-    if (entry.kind !== "message" && entry.kind !== "fusion-switch") continue;
+    if (
+      entry.kind !== "message" &&
+      entry.kind !== "fusion-switch" &&
+      entry.kind !== "atlas-notice"
+    ) {
+      continue;
+    }
     const item = entry.projectedItem?.item;
     if (item?.sources === undefined || item.runId === null) continue;
     byRun.set(item.runId, [...(byRun.get(item.runId) ?? []), item.sources]);
@@ -1019,6 +1035,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "home-widget" ||
       entry.kind === "atlas-card" ||
       entry.kind === "fusion-switch" ||
+      entry.kind === "atlas-notice" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -1133,7 +1150,9 @@ export function timelineEntryStartsResponse(entry: TimelineEntry): boolean {
   return (
     (entry.kind === "message" && entry.message.role === "user" && !timelineEntryIsSteer(entry)) ||
     (entry.kind === "work" && entry.entry.itemType === "notification") ||
-    (entry.kind === "fusion-switch" && entry.startsResponse)
+    (entry.kind === "fusion-switch" && entry.startsResponse) ||
+    // One of no run needs no answer, so what the turn around it does stays together.
+    (entry.kind === "atlas-notice" && entry.runId !== null)
   );
 }
 
@@ -2832,6 +2851,18 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "atlas-notice") {
+      nextRows.push({
+        kind: "atlas-notice",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        notice: timelineEntry.notice,
+        answeredHere: timelineEntry.runId !== null,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "fusion-switch") {
       nextRows.push({
         kind: "fusion-switch",
@@ -3560,6 +3591,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.calls.length === bt.calls.length &&
         a.calls.every((call, index) => isSameAtlasToolCall(call, bt.calls[index]))
       );
+    }
+
+    case "atlas-notice": {
+      const be = b as typeof a;
+      return a.id === be.id && a.answeredHere === be.answeredHere;
     }
 
     case "fusion-switch": {

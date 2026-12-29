@@ -50,6 +50,28 @@ const CODEX_NO_PLUGIN_ARGS = [
   "--config",
   "features.apps=false",
 ] as const;
+/**
+ * Leaves the model nothing to act with; `-s read-only` alone still lets it read files, run commands
+ * and open web pages. Codex refuses a feature name it does not know, so a version without one of
+ * these fails instead of running with a tool.
+ */
+const CODEX_NO_TOOL_ARGS = [
+  ...[
+    "shell_tool",
+    "unified_exec",
+    "multi_agent",
+    "multi_agent_v2",
+    "image_generation",
+    "view_image",
+    "code_mode_host",
+    "browser_use",
+    "computer_use",
+    "sleep_tool",
+    "memories",
+  ].flatMap((feature) => ["--config", `features.${feature}=false`]),
+  "--config",
+  'web_search="disabled"',
+];
 const CodexMcpServers = Schema.fromJsonString(
   Schema.Array(Schema.Struct({ name: Schema.String, enabled: Schema.Boolean })),
 );
@@ -77,6 +99,7 @@ const CODEX_THREAD_SOURCE = {
   generateBranchName: "branch_name",
   generateReviewGuide: "review_guide",
   generateTranscriptionPostProcessing: "transcription_post_processing",
+  generateIsolated: "isolated",
 } as const satisfies Record<TextGenerationOperations.Operation, string>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.
 const codexThreadSourceArgs = (
@@ -268,6 +291,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     modelSelection,
     attachments,
     investigate,
+    isolated,
   }: TextGenerationOperations.Request<S>): Effect.fn.Return<
     S["Type"],
     TextGenerationError,
@@ -366,6 +390,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           ...execLaunchArgs,
           // A user's MCP server could act on the text-generation prompt.
           ...CODEX_NO_PLUGIN_ARGS,
+          ...(isolated ? CODEX_NO_TOOL_ARGS : []),
           ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
           // After launch args, so a launch arg's enabled=true cannot turn a server back on.
           ...codexMcpServerOffFlags(enabledMcpServers),
@@ -486,5 +511,6 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
 
   return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
     enforcesOutputSchema: true,
+    isolates: true,
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
+import type * as Schema from "effect/Schema";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
 import type { ChangeProducer, ThreadTitleForkSource } from "./textGenerationPrompts.ts";
@@ -121,7 +122,25 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+/** A schema that decodes on its own. */
+export type IsolatedOutputSchema = Schema.Top & { readonly DecodingServices: never };
+
+export interface IsolatedGenerationInput<S extends IsolatedOutputSchema> {
+  cwd: string;
+  prompt: string;
+  outputSchema: S;
+  modelSelection: ModelSelection;
+}
+
 export interface ProviderTextGeneration {
+  /**
+   * Answers about text from strangers. The model has no tools at all: it can reach no file,
+   * command, web page or MCP server. Absent when a provider cannot guarantee that.
+   */
+  readonly generateIsolated?: <S extends IsolatedOutputSchema>(
+    input: IsolatedGenerationInput<S>,
+  ) => Effect.Effect<S["Type"], TextGenerationError>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

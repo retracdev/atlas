@@ -29,6 +29,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   [WS_METHODS.atlasBrowserCommand]: AuthPreviewOperateScope,
   [WS_METHODS.atlasUpdateStart]: AuthEnvironmentMaintainScope,
+  // An answer can send an email or add a trusted contact.
+  [WS_METHODS.atlasAutonomyAnswer]: AuthSettingsWriteScope,
+  [WS_METHODS.atlasAgentMailCommand]: AuthSettingsWriteScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,

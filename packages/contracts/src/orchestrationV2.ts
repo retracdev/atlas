@@ -50,6 +50,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { AtlasMode, AtlasReactionEmoji, AtlasSource } from "./atlas.ts";
+import { AtlasAutonomyReference } from "./atlasAutonomy.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
@@ -1699,6 +1700,10 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       launchedThreadId: Schema.optional(ThreadId),
       /** Atlas moved to this Fusion mode: for this run, or, after a step down, from the next one. */
       atlasMode: Schema.optional(AtlasMode),
+      /** Something that happened without the user, such as an email that came in. */
+      autonomy: Schema.optional(AtlasAutonomyReference),
+      /** Atlas finished work that an update of itself brought. */
+      upgrade: Schema.optional(Schema.Struct({ title: Schema.String, version: Schema.String })),
     }),
   ],
   (kind) => Schema.Struct({ kind }),
@@ -4163,6 +4168,13 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     mode: AtlasMode,
+  }),
+  /** Shows something in Atlas's conversation, such as an event, without waking Atlas. */
+  Schema.Struct({
+    type: Schema.Literal("atlas.notification.record"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    notification: OrchestrationV2Notification,
   }),
   /** Adds to the web pages the running turn's answer relies on. */
   Schema.Struct({

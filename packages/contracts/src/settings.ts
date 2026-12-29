@@ -43,6 +43,12 @@ import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   ProviderOptionSelections,
 } from "./model.ts";
+import {
+  AtlasAutonomySettings,
+  AtlasAutonomySettingsPatch,
+  AtlasContactsSettings,
+  AtlasContactsSettingsPatch,
+} from "./atlasAutonomy.ts";
 import { AtlasAppearance, AtlasFusionSettings, AtlasFusionSettingsPatch } from "./atlasSettings.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
@@ -1484,6 +1490,12 @@ export const ServerSettings = Schema.Struct({
   atlasFusion: AtlasFusionSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(AtlasFusionSettings)({}))),
   ),
+  atlasAutonomy: AtlasAutonomySettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(AtlasAutonomySettings)({}))),
+  ),
+  atlasContacts: AtlasContactsSettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(AtlasContactsSettings)({}))),
+  ),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -2276,6 +2288,8 @@ const ModelSelectionPatch = Schema.Struct({
 export const ServerSettingsPatch = Schema.Struct({
   atlasAppearance: Schema.optionalKey(AtlasAppearance),
   atlasFusion: Schema.optionalKey(AtlasFusionSettingsPatch),
+  atlasAutonomy: Schema.optionalKey(AtlasAutonomySettingsPatch),
+  atlasContacts: Schema.optionalKey(AtlasContactsSettingsPatch),
   rememberCodexMcpToolApproval: Schema.optionalKey(CodexMcpToolApproval),
   revokeCodexMcpToolApprovals: Schema.optionalKey(Schema.Array(CodexMcpToolApproval)),
   setModelFavorites: Schema.optionalKey(

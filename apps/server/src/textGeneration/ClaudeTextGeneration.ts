@@ -213,6 +213,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     outputSchema: outputSchemaJson,
     modelSelection,
     investigate,
+    isolated,
     attachments,
   }: TextGenerationOperations.Request<S>): Effect.fn.Return<
     S["Type"],
@@ -267,6 +268,8 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         : undefined;
     const fastMode =
       fastModeDescriptor?.type === "boolean" ? fastModeDescriptor.currentValue : undefined;
+    // Isolated text must not meet the user's instruction files or permission rules either.
+    const ownSettingsOnly = investigate !== undefined || isolated === true;
     const launchArgSettings = yield* readClaudeLaunchArgSettings({
       settings: claudeSettings,
       // The investigated checkout holds the change under review, not the user's files.
@@ -279,7 +282,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       ),
     );
     const settings = {
-      ...(investigate
+      ...(ownSettingsOnly
         ? investigationSettings(
             yield* readClaudeUserSettings(claudeSettings, workingDirectory, claudeEnvironment).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -299,7 +302,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       "Failed to encode Claude CLI settings.",
     );
     // The user's settings can hold credentials; a file keeps them out of the process list.
-    const settingsArgument = investigate
+    const settingsArgument = ownSettingsOnly
       ? yield* fileSystem
           .makeTempFileScoped({ prefix: "t3code-claude-settings-", suffix: ".json" })
           .pipe(
@@ -356,7 +359,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
                 CLAUDE_INVESTIGATION_DENIED,
               ]
             : ["--tools", ""]),
-          ...(investigate ? ["--setting-sources", ""] : []),
+          ...(ownSettingsOnly ? ["--setting-sources", ""] : []),
           "--disable-slash-commands",
           ...(noSessionPersistence ? [NO_SESSION_PERSISTENCE] : []),
           // managed-mcp.json already isolates servers and makes Claude reject this flag.
@@ -495,6 +498,6 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     "ClaudeTextGeneration",
     <S extends Schema.Top>(request: TextGenerationOperations.Request<S>) =>
       Effect.scoped(runClaudeJson(request)),
-    { enforcesOutputSchema: true },
+    { enforcesOutputSchema: true, isolates: true },
   );
 });

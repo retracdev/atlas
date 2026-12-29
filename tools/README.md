@@ -7,7 +7,7 @@ There are two kinds:
 - **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations. Changelog (`changelog/`) is the smallest one.
 - **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation; Code (`code/`) is the other one.
 
-Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards). Browser (`browser/`) is the reference for a tool that puts a service of the server in the model's hands.
+Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards). Browser (`browser/`) and AgentMail (`agentmail/`) are the references for a tool that puts a service of the server in the model's hands.
 
 ## How it works
 
@@ -110,7 +110,7 @@ export default defineAtlasTool(({ Schema }) => ({
 ```
 
 3. Add `tools/<id>/icon.png` and a short `tools/<id>/README.md`.
-4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded browser, changelog, code, history, memory, sports, weather, web`.
+4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded agentmail, browser, changelog, code, history, memory, sports, weather, web`.
 
 No change to Atlas Core is needed: not to the server, the web app, the prompt, or a list of tools.
 
@@ -171,17 +171,18 @@ Schema tips:
 
 `context` gives the action:
 
-| Field                  | What it is                                                                                    |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `signal`               | Aborted on timeout or cancellation. Pass it to `fetch` and any long work.                     |
-| `config`               | Values of the tool's declared `config`, by key.                                               |
-| `storage`              | The tool's private data folder: `read`, `write` (atomic), `remove`, `list`.                   |
-| `conversation`         | Read-only conversation search and retrieval, only for tools that declare `conversation:read`. |
-| `browser`              | Atlas Browser, only for tools that declare `browser`. Approvals happen inside it.             |
-| `executionId`, `now()` | This call's id and the current time.                                                          |
-| `atlasVersion`         | The version of Atlas that is running.                                                         |
-| `showCard(card)`       | Shows the user a [card](#cards) above the answer.                                             |
-| `log(message, fields)` | The server log, under the tool's name. Never log secrets or user content.                     |
+| Field                  | What it is                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `signal`               | Aborted on timeout or cancellation. Pass it to `fetch` and any long work.                      |
+| `config`               | Values of the tool's declared `config`, by key.                                                |
+| `storage`              | The tool's private data folder: `read`, `write` (atomic), `remove`, `list`.                    |
+| `conversation`         | Read-only conversation search and retrieval, only for tools that declare `conversation:read`.  |
+| `browser`              | Atlas Browser, only for tools that declare `browser`. Approvals happen inside it.              |
+| `mail`                 | Atlas's inbox, only for tools that declare `mail`. Who may be written to is decided inside it. |
+| `executionId`, `now()` | This call's id and the current time.                                                           |
+| `atlasVersion`         | The version of Atlas that is running.                                                          |
+| `showCard(card)`       | Shows the user a [card](#cards) above the answer.                                              |
+| `log(message, fields)` | The server log, under the tool's name. Never log secrets or user content.                      |
 
 ### Fusion mode (optional)
 
@@ -190,6 +191,14 @@ Under [Fusion](../docs/user/atlas-conversation.md#fusion), a tool can be kept fo
 ### Turn context (optional)
 
 A tool may define `turnContext({ userMessage }, context)` to add a short note in front of the model on each new turn, such as Memory's matching memories. Atlas gives each tool 1.5 seconds, wraps notes in `<tool_context tool="<id>">` inside `<retrieved_context>`, and caps the total at `toolContextMaxChars` (default 1,500). Keep it cheap: no model calls, no network round trips if avoidable.
+
+### Standing context (optional)
+
+`standingContext(context)` returns text that belongs next to Atlas's own instructions on every turn, whatever the user says, such as Memory's core memories. It has the same 1.5 seconds as `turnContext` but its own limit, so keep it to what every single answer needs.
+
+### Upgrades (optional)
+
+`upgrade: { id, title, version, run }` is work a tool does once after an Atlas update, in the background, such as sorting what it already stores. `run(context, ask)` may put a question to a model that has no tools and answers in JSON; check that answer like any other input. Return whether anything was there to upgrade: only then the conversation shows a checkmark with `title` and `version`. Each `id` runs once per Atlas. A failed run is tried again, so make it safe to repeat.
 
 ## Cards
 
@@ -276,6 +285,7 @@ Boundaries that hold regardless of what a model sends:
 - A tool reads and writes only its own data folder. Paths with `..`, absolute paths, drive letters, backslashes and hidden segments are refused, and symlinks cannot lead outside.
 - Only tools that declare `capabilities: ["conversation:read"]` can read the conversation, and only read it.
 - Only tools that declare `capabilities: ["browser"]` can use Atlas Browser. What they do with it still waits for the user where it matters.
+- Only tools that declare `capabilities: ["mail"]` can use Atlas's inbox. Whether an email leaves without asking is decided by the server, not by the tool or the model.
 - Only Atlas's own conversation can call Atlas tools; outside MCP clients do not see them.
 - Disable a tool without deleting it by listing its id in `disabledTools` in `<atlas data>/config.json`.
 
@@ -296,7 +306,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 - Changelog: `changelog/README.md`, `changelog/tool.ts`
 - Web and Code (native): `web/README.md`, `web/tool.ts`, `code/README.md`, `code/tool.ts`
 - Sports (REST API and cards): `sports/README.md`, `sports/tool.ts`
-- Browser (server capability): `browser/README.md`, `browser/tool.ts`
+- Browser and AgentMail (server capabilities): `browser/README.md`, `browser/tool.ts`, `agentmail/README.md`, `agentmail/tool.ts`
 - The SDK: `sdk.ts`
 - Atlas Core: `apps/server/src/atlas/tools/` (loading, execution, storage, conversation reader) and `apps/server/src/mcp/AtlasToolsMcp.ts` (MCP serving)
 - Design constraints: `docs/internals/18_atlas.md`

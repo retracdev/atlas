@@ -15,6 +15,8 @@ import {
 import * as Context from "effect/Context";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as AgentMail from "./atlas/agentmail/AgentMail.ts";
+import * as Autonomy from "./atlas/autonomy/Autonomy.ts";
 import * as AtlasBrowser from "./atlas/browser/AtlasBrowser.ts";
 import * as AtlasUpdate from "./atlas/update/AtlasUpdate.ts";
 import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
@@ -3347,6 +3349,8 @@ const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   atlasBrowser: AtlasBrowser.AtlasBrowser["Service"],
   atlasUpdate: AtlasUpdate.AtlasUpdate["Service"],
+  agentMail: AgentMail.AgentMail["Service"],
+  autonomy: Autonomy.Autonomy["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
   /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
@@ -4998,6 +5002,13 @@ const layerWsRpc = (
           [WS_METHODS.subscribePreviewEvents]: (_input) => previewManager.events,
           [WS_METHODS.atlasBrowserCommand]: (input) => atlasBrowser.command(input),
           [WS_METHODS.subscribeAtlasBrowser]: (_input) => atlasBrowser.states,
+          [WS_METHODS.atlasAutonomyAnswer]: (input) => autonomy.answer(input),
+          [WS_METHODS.atlasAgentMailCommand]: (input) => agentMail.command(input),
+          [WS_METHODS.subscribeAtlasAutonomy]: (_input) =>
+            Stream.zipLatestWith(agentMail.states, autonomy.states, (agentmail, state) => ({
+              ...state,
+              agentmail,
+            })),
           [WS_METHODS.atlasUpdateCheck]: (_input) => atlasUpdate.check,
           [WS_METHODS.atlasUpdateStart]: ({ version }) => atlasUpdate.start(version),
           [WS_METHODS.subscribeAtlasUpdate]: (_input) => atlasUpdate.states,
@@ -5213,6 +5224,8 @@ export const layer = Layer.unwrap(
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
     const atlasBrowser = yield* AtlasBrowser.AtlasBrowser;
     const atlasUpdate = yield* AtlasUpdate.AtlasUpdate;
+    const agentMail = yield* AgentMail.AgentMail;
+    const autonomy = yield* Autonomy.Autonomy;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -5245,6 +5258,8 @@ export const layer = Layer.unwrap(
                   serverBrowser,
                   atlasBrowser,
                   atlasUpdate,
+                  agentMail,
+                  autonomy,
                   reportProfiles,
                   connection.settingsClient,
                   connection.directFileAttachments,

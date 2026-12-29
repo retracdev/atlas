@@ -432,6 +432,7 @@ const layerStubs = Layer.mergeAll(
     tools: [{ id: "browser" } as unknown as AtlasTools.LoadedAtlasTool],
     nativeTools: [],
     catalog: [],
+    upgrades: [],
     provideBrowser: (given) =>
       Effect.sync(() => {
         provider = given;

@@ -1921,6 +1921,18 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.serverUpdateProvider,
     }),
     updateServer,
+    atlasAutonomy: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:atlas-autonomy",
+      tag: WS_METHODS.subscribeAtlasAutonomy,
+    }),
+    answerAtlasAutonomy: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:atlas-autonomy:answer",
+      tag: WS_METHODS.atlasAutonomyAnswer,
+    }),
+    atlasAgentMail: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:atlas-agentmail",
+      tag: WS_METHODS.atlasAgentMailCommand,
+    }),
     atlasUpdate: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:atlas-update",
       tag: WS_METHODS.subscribeAtlasUpdate,

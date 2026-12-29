@@ -364,12 +364,10 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
   });
 
   for (const tool of atlasTools.tools) {
-    if (!tool.available) continue;
+    if (tool.missingConfig.length > 0) continue;
     const needed = tool.definition.mode ?? "chatting";
-    const toolAnnotations = Context.make(
-      McpSchema.EnabledWhen,
-      McpInvocationContext.hiddenBelowAtlasMode(needed),
-    );
+    const inMode = McpInvocationContext.hiddenBelowAtlasMode(needed);
+    const toolAnnotations = Context.make(McpSchema.EnabledWhen, () => tool.available && inMode());
     for (const action of tool.actions) {
       const label = `${tool.definition.displayName} · ${action.definition.displayName}`;
       const access = action.definition.access;

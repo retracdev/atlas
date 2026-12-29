@@ -841,6 +841,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "user-message.react":
     case "user-message.add-sources":
     case "atlas.mode.switch":
+    case "atlas.notification.record":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -8446,6 +8447,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (!isAtlasFusionActive(atlasFusion)) return null;
     const source = command.notification?.source;
     const requested = source?.kind === "system" ? source.atlasMode : undefined;
+    const fusionModel = Effect.fnUntraced(function* (chosen: AtlasMode) {
+      const instances = yield* providerAdapters.list();
+      const distance = (candidate: AtlasMode) =>
+        Math.abs(ATLAS_MODES.indexOf(candidate) - ATLAS_MODES.indexOf(chosen));
+      // A model whose provider was removed must not cost the user their message.
+      const modelSelection =
+        ATLAS_MODES.toSorted((left, right) => distance(left) - distance(right))
+          .map((candidate) => atlasFusionModel(atlasFusion, candidate))
+          .find((candidate) => instances.includes(candidate.instanceId)) ??
+        projection.thread.modelSelection;
+      return { mode: chosen, modelSelection };
+    });
     const scheduled = command.scheduledTaskId !== undefined;
     if (scheduled && command.modelSelection !== undefined) return null;
     const latest = runs
@@ -8454,6 +8467,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (newest, run) => (newest === undefined || run.ordinal > newest.ordinal ? run : newest),
         undefined,
       );
+    if (requested === undefined && source?.kind === "system" && source.autonomy !== undefined) {
+      // Acting on an event takes tools that Chatting does not offer.
+      const level = atlasFusion.level === "advanced" ? "advanced" : "moderate";
+      return yield* fusionModel(level);
+    }
     // Background results belong to the work under way, in the model it runs on.
     if (requested === undefined && command.createdBy !== "user" && !scheduled) {
       return { mode: latest?.atlasMode };
@@ -8483,17 +8501,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         mode = steps.map(atlasModeOfItem).find((step) => step !== undefined) ?? latest.atlasMode;
       }
     }
-    const chosen = mode ?? "chatting";
-    const instances = yield* providerAdapters.list();
-    const distance = (candidate: AtlasMode) =>
-      Math.abs(ATLAS_MODES.indexOf(candidate) - ATLAS_MODES.indexOf(chosen));
-    // A model whose provider was removed must not cost the user their message.
-    const modelSelection =
-      ATLAS_MODES.toSorted((left, right) => distance(left) - distance(right))
-        .map((candidate) => atlasFusionModel(atlasFusion, candidate))
-        .find((candidate) => instances.includes(candidate.instanceId)) ??
-      projection.thread.modelSelection;
-    return { mode: chosen, modelSelection };
+    return yield* fusionModel(mode ?? "chatting");
   });
 
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
@@ -14618,6 +14626,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         runIds.push(current);
       }
     }
+    const originRunId = runIds.at(-1) ?? run.id;
+    const origin = (yield* projectionStore
+      .getThreadRecords(threadId, ["messages"], {
+        messageRunIds: [originRunId],
+        messageRoles: ["user"],
+      })
+      .pipe(mapDispatchError(command))).messages.find(
+      ({ notification }) =>
+        notification?.source.kind === "system" && notification.source.autonomy !== undefined,
+    );
     const recent = yield* projectionStore
       .getTurnItemTail(threadId, { runIds, types: ["user_message"], limit: 20 })
       .pipe(mapDispatchError(command));
@@ -14625,6 +14643,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       run,
       /** What began this run, when Fusion did: clients read an answer's sources from its own run. */
       opener,
+      /** The event that began the work, when it was no message from the user. */
+      autonomous:
+        origin?.notification?.source.kind === "system" &&
+        origin.notification.source.autonomy !== undefined
+          ? { reference: origin.notification.source.autonomy, text: origin.text }
+          : undefined,
       // A message the agent has not read yet is still pending.
       messages: recent.filter(
         (item) => item.type === "user_message" && item.status === "completed",
@@ -14693,7 +14717,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (command.mode === from) return yield* reject("This is already the current mode.");
     const { run } = active;
     const notification = {
-      source: { kind: "system" as const, atlasMode: command.mode },
+      source: {
+        kind: "system" as const,
+        atlasMode: command.mode,
+        ...(active.autonomous === undefined ? {} : { autonomy: active.autonomous.reference }),
+      },
       sourceRunId: run.id,
       outcome: "updated" as const,
       summary: `Switching to ${ATLAS_MODE_NAMES[command.mode]}`,
@@ -14751,13 +14779,53 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         createdBy: "agent",
         creationSource: "server",
         notification,
-        text: atlasModeRequestText(command.mode, messages),
+        text: atlasModeRequestText(command.mode, messages, active.autonomous?.text),
         attachments: messages.flatMap((item) => item.attachments),
         dispatchMode: { type: "queue_after_active" },
       },
       events,
       effects,
     );
+  });
+
+  /** Adds a notification to the conversation; it belongs to no run, so nothing answers it. */
+  const dispatchAtlasNotification = Effect.fn("Orchestrator.dispatchAtlasNotification")(function* (
+    command: Extract<
+      OrchestrationV2InternalCommand,
+      { readonly type: "atlas.notification.record" }
+    >,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+  ) {
+    const now = yield* DateTime.now;
+    const { sourceRunId: _sourceRunId, ...notification } = command.notification;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      occurredAt: now,
+      payload: {
+        ...notification,
+        type: "notification",
+        id: TurnItemId.make(`turn-item:atlas-notification:${command.commandId}`),
+        threadId: command.threadId,
+        runId: null,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: yield* projectionStore
+          .getNextTurnItemOrdinal(command.threadId)
+          .pipe(mapDispatchError(command)),
+        status: "completed",
+        title: notification.summary,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      },
+    });
   });
 
   const dispatchReaction = Effect.fn("Orchestrator.dispatchReaction")(function* (
@@ -19633,6 +19701,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "atlas.mode.switch":
         yield* dispatchAtlasModeSwitch(command, events, effects);
+        break;
+      case "atlas.notification.record":
+        yield* dispatchAtlasNotification(command, events);
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);

@@ -554,6 +554,8 @@ export function applyServerSettingsPatch(
     ...next,
     // A picked model replaces the saved one whole: deepMerge would keep the old model's options.
     atlasFusion: { ...current.atlasFusion, ...atlasFusionPatch },
+    atlasContacts: { ...current.atlasContacts, ...patch.atlasContacts },
+    atlasAutonomy: { ...current.atlasAutonomy, ...patch.atlasAutonomy },
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

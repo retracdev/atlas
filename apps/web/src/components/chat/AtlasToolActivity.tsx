@@ -187,14 +187,14 @@ function useAtlasToolPresentation(toolId: string) {
       iconUrl = null;
     }
   }
+  const actionLabel = (actionId: string) =>
+    tool?.actions.find(({ id }) => id === actionId)?.displayName ?? capitalize(actionId);
   return {
     toolName: tool?.displayName ?? capitalize(toolId),
+    actionLabel,
     actionName: (call: AtlasToolRowCall) => {
       const steps = toolId === "browser" ? browserStepNames(call) : [];
-      return steps.length > 0
-        ? steps.join(", ")
-        : (tool?.actions.find((candidate) => candidate.id === call.actionId)?.displayName ??
-            capitalize(call.actionId));
+      return steps.length > 0 ? steps.join(", ") : actionLabel(call.actionId);
     },
     iconUrl,
   };
@@ -256,6 +256,26 @@ function StackedCall({
         <CallDetails call={call} />
       </CollapsiblePanel>
     </Collapsible>
+  );
+}
+
+/** What a tool was used for, where its calls are not in the chat themselves. */
+export function AtlasToolActions({
+  toolId,
+  actionIds,
+}: {
+  readonly toolId: string;
+  readonly actionIds: ReadonlyArray<string>;
+}) {
+  const { toolName, actionLabel, iconUrl } = useAtlasToolPresentation(toolId);
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 py-1.5 text-sm">
+      <AtlasToolIcon src={iconUrl} label={toolName} className="size-6" />
+      <span className="min-w-0 truncate">
+        <span className="font-medium">{toolName}</span>
+        <span className="text-muted-foreground"> · {actionIds.map(actionLabel).join(", ")}</span>
+      </span>
+    </div>
   );
 }
 

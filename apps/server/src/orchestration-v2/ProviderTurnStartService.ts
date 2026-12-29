@@ -2127,6 +2127,7 @@ export const layer: Layer.Layer<
                   level: (yield* serverSettings.getSettings).atlasFusion.level,
                   tools: offered,
                 }),
+          standingContext: yield* atlasTools.standingContext,
           // Cheap local lookups (such as keyword-matched memories), capped by Atlas settings.
           toolContext: yield* atlasTools.turnContext(providerMessage.text, mode),
         });

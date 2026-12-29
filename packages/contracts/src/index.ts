@@ -2,6 +2,7 @@ export * from "./baseSchemas.ts";
 export * from "./atlas.ts";
 export * from "./atlasCards.ts";
 export * from "./atlasBrowser.ts";
+export * from "./atlasAutonomy.ts";
 export * from "./atlasUpdate.ts";
 export * from "./atlasSettings.ts";
 export * from "./canonicalDigest.ts";

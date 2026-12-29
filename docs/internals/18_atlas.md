@@ -52,6 +52,31 @@ never decides a Fusion turn.
   welcome". A completed turn that used no tools and gave a short reply steps down on the server.
 - Fusion's text comes right before the user's message. Further up in the prompt, models ignored it.
 
+## Autonomy
+
+[`Autonomy`](../../apps/server/src/atlas/autonomy/Autonomy.ts) lets something other than the user begin
+Atlas's work. It is a queue, a history and a way to ask the user; it knows nothing about email. A
+connected service registers as a source, emits events, and decides what to do with each.
+
+- **An event is stored before it is acknowledged,** under the service's own id, so a repeated delivery
+  is taken in once and a restart resumes it. A source saves an answer before sending it and sends with
+  an idempotency key, because a crash between the two would otherwise send twice or something else.
+- **Reading and acting are separate model calls.** A stranger's text is read by
+  [`IsolatedModel`](../../apps/server/src/atlas/IsolatedModel.ts), a call without tools, memory or
+  conversation whose answer is decoded as data. Only a contact with Full permission reaches a normal
+  turn. An answer drafted from memory always goes to the user first.
+- **The server decides what may be sent.** The policy (`emailPolicy.ts`) looks at the verified sender,
+  hidden text and the outgoing words, and the model can only add a reason to ask. In a turn, the mail
+  access checks what began that turn (`currentEvent`), through Fusion switches, so an email cannot
+  borrow the authority of the user's own request. As with the browser, a full-access agent has a shell,
+  so for a Full contact this is a real boundary but not a complete one.
+- **An event never joins a running turn.** It waits behind what the user is waiting for.
+- **What the user sees are notifications without a run.** They get a place after the newest run when
+  stored; without one they would sort before the whole history.
+- **AgentMail has two ways in.** A WebSocket works from behind a home router and is the default. The
+  webhook needs a public https address. Both only say that there is mail; the message itself is fetched
+  with the key, and a catch-up after each connection covers what was missed.
+
 ## Messages while Atlas works
 
 There is no steer-or-queue choice in Atlas. A user message sent during a turn joins that turn through
@@ -132,6 +157,9 @@ narrow: no `_` in a tool id, or names become ambiguous.
   the web timeline turns those into `atlas-tool` rows instead of keeping a second record; status
   comes from the item and the MCP result's `isError`. Icons are served by an unauthenticated,
   content-hashed route (`/api/atlas/tools/<id>/icon`) so the config payload carries only a path.
+- **Standing context and upgrades.** Core memories are part of the instructions, not of the retrieved
+  notes, so `toolContextMaxChars` cannot push them out. An upgrade runs once per Atlas, recorded in
+  `<atlas data>/upgrades.json`, and never as a turn: it must not cost the user a reply or a wait.
 - **Native tools.** Some abilities belong to the model's provider, such as Web. Their folder only
   names them (`native: true`: no schemas, no `run`, never an MCP tool). Adapters turn each provider's
   own events into provider-neutral items (`web_search`, with whether it searched or opened a page),

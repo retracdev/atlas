@@ -30,6 +30,8 @@ export interface Memory {
   readonly updated: string;
   readonly sourceMessageIds: ReadonlyArray<string>;
   readonly content: string;
+  /** Always in Atlas's instructions, not only when a search finds it. */
+  readonly core: boolean;
   /** Relative to the memory directory. */
   readonly file: string;
 }
@@ -65,6 +67,7 @@ const FRONTMATTER_KEYS = [
 
 export function serializeMemory(memory: Memory): string {
   const lines = FRONTMATTER_KEYS.map((key) => `${key}: ${JSON.stringify(memory[key])}`);
+  if (memory.core) lines.push("core: true");
   return `---\n${lines.join("\n")}\n---\n\n${memory.content.trim()}\n`;
 }
 
@@ -108,6 +111,7 @@ export function parseMemory(file: string, text: string): Memory | undefined {
           : "",
     sourceMessageIds: stringArray(fields.sourceMessageIds),
     content,
+    core: fields.core === true,
     file,
   };
 }

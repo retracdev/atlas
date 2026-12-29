@@ -19,7 +19,8 @@ type WindowMessage = Pick<
 >;
 
 export interface AtlasWindowMessage {
-  readonly role: "user" | "assistant";
+  /** `event` is something that reached Atlas without the user, such as an email. */
+  readonly role: "user" | "assistant" | "event";
   readonly text: string;
   readonly attachmentCount: number;
   readonly createdAt: DateTime.Utc;
@@ -101,9 +102,14 @@ export function selectAtlasWindow(input: {
         continue;
       }
       if (message.role === "user" || message === reply) {
+        // Its text quotes a stranger, so later turns read only what it was.
+        const event =
+          notification?.source.kind === "system" && notification.source.autonomy !== undefined
+            ? notification.summary
+            : undefined;
         selected.push({
-          role: message.role === "user" ? "user" : "assistant",
-          text: message.text,
+          role: event !== undefined ? "event" : message.role === "user" ? "user" : "assistant",
+          text: event ?? message.text,
           attachmentCount: message.attachments.length,
           createdAt: message.createdAt,
           reactions: reactionsTo(message),
@@ -113,6 +119,12 @@ export function selectAtlasWindow(input: {
   }
   return selected.slice(-input.windowSize);
 }
+
+const SPEAKERS = {
+  user: "User",
+  assistant: "Atlas",
+  event: "Autonomy (an event, not the user)",
+} as const;
 
 const shorten = (text: string, maxChars: number): string => {
   const trimmed = text.trim();
@@ -135,6 +147,8 @@ export function renderAtlasTurnContext(input: {
   readonly now: DateTime.Utc;
   readonly timeZone: string;
   readonly tools?: ReadonlyArray<AtlasTurnTool>;
+  /** What tools add to the instructions on every turn, from `AtlasTools.standingContext`. */
+  readonly standingContext?: string;
   /** Already bounded by `AtlasTools.turnContext`: notes such as memories matching the message. */
   readonly toolContext?: string;
   /** What the turn knows about its Fusion mode, from `renderAtlasMode`. */
@@ -150,7 +164,7 @@ export function renderAtlasTurnContext(input: {
               message.attachmentCount === 0
                 ? ""
                 : ` (${message.attachmentCount} attachment${message.attachmentCount === 1 ? "" : "s"} not included)`;
-            const speaker = message.role === "user" ? "User" : "Atlas";
+            const speaker = SPEAKERS[message.role];
             return `[${DateTime.formatIso(message.createdAt)}] ${speaker}${attachments}:\n${[shorten(message.text, input.maxCharsPerMessage), ...message.reactions.map((reaction) => `(${reaction})`)].join("\n")}`;
           }),
         ].join("\n\n");
@@ -169,6 +183,9 @@ export function renderAtlasTurnContext(input: {
           .join("\n");
   return [
     `<atlas_instructions>\n${input.systemPrompt}\n</atlas_instructions>`,
+    ...(input.standingContext === undefined || input.standingContext === ""
+      ? []
+      : [input.standingContext]),
     `<atlas_tools>\n${tools}\n</atlas_tools>`,
     `Current time: ${DateTime.formatIso(input.now)} (the user's server is in the ${input.timeZone} time zone).`,
     ...(input.toolContext === undefined || input.toolContext === ""

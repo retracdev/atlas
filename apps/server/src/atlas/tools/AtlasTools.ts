@@ -2,6 +2,7 @@ import * as NodeURL from "node:url";
 
 import type {
   AtlasBrowserAccess,
+  AtlasMailAccess,
   AtlasConversationReader,
   AtlasHostCapability,
   AtlasNativeToolDefinition,
@@ -9,6 +10,8 @@ import type {
   AtlasToolContext,
   AtlasToolDefinition,
   AtlasToolStorage,
+  AtlasToolAsk,
+  AtlasToolUpgrade,
 } from "@atlas/tools/sdk";
 import {
   ATLAS_CARD_OUTPUT_KEY,
@@ -50,6 +53,8 @@ import { makeAtlasToolStorage } from "./AtlasToolStorage.ts";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 10 * 60_000;
 const TURN_CONTEXT_TIMEOUT_MS = 1_500;
+/** A backstop for tools that do not bound their own. */
+const STANDING_CONTEXT_MAX_CHARS = 20_000;
 const MAX_ICON_BYTES = 1024 * 1024;
 const MAX_RESULT_CHARS = 100_000;
 // Clients read a card out of a result only up to 16 KB, and keep at most 8 KB of it; see
@@ -70,7 +75,7 @@ export class AtlasToolFailure extends Schema.TaggedError<AtlasToolFailure>()("At
 }) {}
 
 /** Whatever a tool's own code threw or rejected with, before Atlas decides what to report. */
-class AtlasToolThrew extends Schema.TaggedError<AtlasToolThrew>()("AtlasToolThrew", {
+export class AtlasToolThrew extends Schema.TaggedError<AtlasToolThrew>()("AtlasToolThrew", {
   cause: Schema.Defect(),
 }) {}
 
@@ -120,6 +125,7 @@ export interface LoadedAtlasTool {
   readonly id: string;
   readonly definition: AtlasToolDefinition;
   readonly actions: ReadonlyArray<LoadedAtlasToolAction>;
+  /** Read it each time: a tool that needs an inbox comes and goes with it. */
   readonly available: boolean;
   /** Environment variable names, never values. */
   readonly missingConfig: ReadonlyArray<string>;
@@ -136,6 +142,18 @@ export type AtlasBrowserProvider = (call: {
   readonly signal: AbortSignal;
   readonly attachImage: (image: AtlasToolImage) => void;
 }) => AtlasBrowserAccess;
+
+/** Atlas's inbox, for tools that declare `mail`. */
+export interface AtlasMailProvider {
+  readonly isConnected: () => boolean;
+  readonly access: AtlasMailAccess;
+}
+
+/** An update's one-time work of one tool. */
+export interface AtlasToolUpgradeWork extends Pick<AtlasToolUpgrade, "id" | "title" | "version"> {
+  readonly toolId: string;
+  readonly run: (ask: AtlasToolAsk) => Effect.Effect<boolean, AtlasToolThrew>;
+}
 
 interface RuntimeAtlasTool extends LoadedAtlasTool {
   readonly config: Readonly<Record<string, string | undefined>>;
@@ -167,6 +185,9 @@ export class AtlasTools extends Context.Service<
     readonly execute: (execution: AtlasToolExecution) => Effect.Effect<unknown, AtlasToolFailure>;
     /** Notes tools offer for a new turn, joined and capped. Empty when none have anything. */
     readonly turnContext: (userMessage: string, mode?: AtlasMode) => Effect.Effect<string>;
+    /** What tools add to Atlas's instructions, such as core memories. Empty when nothing. */
+    readonly standingContext: Effect.Effect<string>;
+    readonly upgrades: ReadonlyArray<AtlasToolUpgradeWork>;
     readonly events: Stream.Stream<AtlasToolExecutionEvent>;
     /**
      * Gives tools that declare `browser` their browser, until the scope closes. Handed over late:
@@ -175,6 +196,8 @@ export class AtlasTools extends Context.Service<
     readonly provideBrowser: (
       provider: AtlasBrowserProvider,
     ) => Effect.Effect<void, never, Scope.Scope>;
+    /** Gives tools that declare `mail` their inbox, until the scope closes. */
+    readonly provideMail: (provider: AtlasMailProvider) => Effect.Effect<void, never, Scope.Scope>;
   }
 >()("t3/atlas/tools/AtlasTools") {}
 
@@ -213,6 +236,7 @@ const nonEmpty = (value: unknown): value is string =>
 const CAPABILITIES: ReadonlyArray<unknown> = [
   "conversation:read",
   "browser",
+  "mail",
 ] satisfies ReadonlyArray<AtlasHostCapability>;
 
 const ACCESS = new Set<string>(AtlasToolAccess.literals);
@@ -401,6 +425,7 @@ export const make = Effect.gen(function* () {
       )
     : undefined;
 
+  let mail: AtlasMailProvider | undefined;
   const toolsDir = yield* resolveAtlasToolsDir();
   const loaded: Array<RuntimeAtlasTool> = [];
   const nativeTools: Array<LoadedNativeAtlasTool> = [];
@@ -458,7 +483,12 @@ export const make = Effect.gen(function* () {
         id: definition.id,
         definition,
         actions: result.actions,
-        available: missingConfig.length === 0,
+        get available() {
+          return (
+            missingConfig.length === 0 &&
+            (!definition.capabilities?.includes("mail") || mail?.isConnected() === true)
+          );
+        },
         missingConfig,
         icon: result.icon,
         config,
@@ -496,6 +526,17 @@ export const make = Effect.gen(function* () {
         }),
     );
 
+  const provideMail = (provider: AtlasMailProvider) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        mail = provider;
+      }),
+      () =>
+        Effect.sync(() => {
+          if (mail === provider) mail = undefined;
+        }),
+    );
+
   const contextFor = (
     tool: RuntimeAtlasTool,
     signal: AbortSignal,
@@ -511,6 +552,10 @@ export const make = Effect.gen(function* () {
     browser: tool.definition.capabilities?.includes("browser")
       ? browser?.({ signal, attachImage })
       : undefined,
+    mail:
+      tool.definition.capabilities?.includes("mail") && mail?.isConnected()
+        ? mail.access
+        : undefined,
     executionId,
     atlasVersion: packageJson.version,
     // oxlint-disable-next-line effecttsgo/global-date -- tools are plain Promise code and take a Date.
@@ -599,7 +644,9 @@ export const make = Effect.gen(function* () {
     if (!tool.available) {
       return yield* failure(
         "not_configured",
-        `${tool.definition.displayName} is not configured on this server yet (missing ${tool.missingConfig.join(", ")}). Tell the user.`,
+        tool.missingConfig.length === 0
+          ? `${tool.definition.displayName} is not connected. The user can connect it under Settings, Connectors.`
+          : `${tool.definition.displayName} is not configured on this server yet (missing ${tool.missingConfig.join(", ")}). Tell the user.`,
       );
     }
     if (action.definition.requiresConfirmation === true && !execution.confirmed) {
@@ -698,13 +745,12 @@ export const make = Effect.gen(function* () {
 
   const noteFrom = Effect.fn("AtlasTools.noteFrom")(function* (
     tool: RuntimeAtlasTool,
-    userMessage: string,
+    hook: ((context: AtlasToolContext) => Promise<string | undefined>) | undefined,
   ) {
     const clock = yield* Clock.Clock;
-    const hook = tool.definition.turnContext;
     if (hook === undefined) return undefined;
     const note = yield* Effect.tryPromise({
-      try: (signal) => hook({ userMessage }, contextFor(tool, signal, "turn-context", clock)),
+      try: (signal) => hook(contextFor(tool, signal, "turn-context", clock)),
       catch: threw,
     }).pipe(
       Effect.timeoutOrElse({
@@ -718,9 +764,43 @@ export const make = Effect.gen(function* () {
           }).pipe(Effect.as(undefined)),
       }),
     );
-    return typeof note === "string" && note.trim() !== ""
-      ? `<tool_context tool="${tool.id}">\n${tool.redact(note.trim())}\n</tool_context>`
-      : undefined;
+    return typeof note === "string" && note.trim() !== "" ? tool.redact(note.trim()) : undefined;
+  });
+
+  const standingContext = Effect.forEach(
+    loaded.filter((tool) => tool.available),
+    (tool) => noteFrom(tool, tool.definition.standingContext),
+    { concurrency: "unbounded" },
+  ).pipe(
+    Effect.map((notes) =>
+      notes
+        .filter((note) => note !== undefined)
+        .join("\n\n")
+        .slice(0, STANDING_CONTEXT_MAX_CHARS)
+        .toWellFormed(),
+    ),
+    Effect.withSpan("AtlasTools.standingContext"),
+  );
+
+  const upgrades: ReadonlyArray<AtlasToolUpgradeWork> = loaded.flatMap((tool) => {
+    const { upgrade } = tool.definition;
+    if (upgrade === undefined) return [];
+    const { id, title, version } = upgrade;
+    return [
+      {
+        toolId: tool.id,
+        id,
+        title,
+        version,
+        run: Effect.fnUntraced(function* (ask) {
+          const clock = yield* Clock.Clock;
+          return yield* Effect.tryPromise({
+            try: (signal) => upgrade.run(contextFor(tool, signal, "upgrade", clock), ask),
+            catch: threw,
+          });
+        }),
+      },
+    ];
   });
 
   const turnContext = Effect.fn("AtlasTools.turnContext")(function* (
@@ -735,7 +815,16 @@ export const make = Effect.gen(function* () {
           tool.available &&
           (mode === undefined || atlasModeCovers(mode, tool.definition.mode ?? "chatting")),
       ),
-      (tool) => noteFrom(tool, userMessage),
+      (tool) => {
+        const hook = tool.definition.turnContext;
+        return noteFrom(tool, hook && ((context) => hook({ userMessage }, context))).pipe(
+          Effect.map((note) =>
+            note === undefined
+              ? undefined
+              : `<tool_context tool="${tool.id}">\n${note}\n</tool_context>`,
+          ),
+        );
+      },
       { concurrency: "unbounded" },
     );
     const joined = notes.filter((note) => note !== undefined).join("\n\n");
@@ -752,7 +841,7 @@ export const make = Effect.gen(function* () {
     ...loaded.map((tool) => ({
       ...presented(tool),
       kind: "direct" as const,
-      available: tool.available,
+      available: tool.missingConfig.length === 0,
       ...(tool.definition.mode === undefined ? {} : { mode: tool.definition.mode }),
       actions: tool.actions.map((action) => ({
         id: action.id,
@@ -780,8 +869,11 @@ export const make = Effect.gen(function* () {
     catalog,
     execute,
     turnContext,
+    standingContext,
+    upgrades,
     events: Stream.fromPubSub(events),
     provideBrowser,
+    provideMail,
   });
 });
 

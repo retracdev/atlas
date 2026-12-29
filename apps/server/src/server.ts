@@ -153,6 +153,11 @@ import * as AtlasConfig from "./atlas/AtlasConfig.ts";
 import * as AtlasBrowser from "./atlas/browser/AtlasBrowser.ts";
 import * as AtlasTools from "./atlas/tools/AtlasTools.ts";
 import * as AtlasUpdate from "./atlas/update/AtlasUpdate.ts";
+import * as AgentMail from "./atlas/agentmail/AgentMail.ts";
+import * as AgentMailWebhook from "./atlas/agentmail/webhook.ts";
+import * as AtlasUpgrades from "./atlas/AtlasUpgrades.ts";
+import * as Autonomy from "./atlas/autonomy/Autonomy.ts";
+import * as IsolatedModel from "./atlas/IsolatedModel.ts";
 import * as AtlasToolsHttp from "./atlas/tools/AtlasToolsHttp.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
@@ -1018,6 +1023,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAssetRoute,
     ServerHttp.layerAttachmentUploadRoute,
     AtlasToolsHttp.layerIconRoute,
+    AgentMailWebhook.layerWebhookRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
@@ -1077,9 +1083,20 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerIssueService),
   // The same activity instance RunExecutionService reports to, by layer memoization.
   Layer.provide(
-    AtlasBrowser.layer.pipe(
-      Layer.provideMerge(ServerBrowser.layer),
-      Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
+    Layer.merge(
+      AtlasBrowser.layer.pipe(
+        Layer.provideMerge(ServerBrowser.layer),
+        Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
+      ),
+      Layer.merge(
+        AgentMail.layer.pipe(Layer.provideMerge(Autonomy.layer)),
+        AtlasUpgrades.layer,
+      ).pipe(
+        Layer.provide(IsolatedModel.layer),
+        Layer.provide(
+          Layer.mergeAll(AtlasConfig.layer, ProjectionStoreV2.layer, ServerSecretStore.layer),
+        ),
+      ),
     ),
   ),
   Layer.provide(PreviewBrowser.layer),

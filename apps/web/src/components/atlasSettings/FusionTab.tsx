@@ -9,7 +9,6 @@ import {
 import { createModelSelection } from "@t3tools/shared/model";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { BrainIcon, BriefcaseIcon, type LucideIcon, MessageCircleIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import fusionLogoUrl from "../../assets/fusion-logo.webp";
 import { useEnvironmentSettings } from "../../hooks/useSettings";
@@ -31,6 +30,7 @@ import { ComposerEffortColumn, describeComposerEffort } from "../chat/ComposerMo
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Switch } from "../ui/switch";
+import { SettingsCard } from "./SettingsCard";
 import { SettingsTabHeader } from "./SettingsTabHeader";
 
 const MODE_ICONS: Readonly<Record<AtlasMode, LucideIcon>> = {
@@ -89,7 +89,7 @@ function FusionSettings({ environmentId }: { readonly environmentId: Environment
           onCheckedChange={(enabled) => update(enabled ? { enabled, selected: true } : { enabled })}
         />
       </label>
-      <Section title={<T>Mode switching</T>}>
+      <SettingsCard title={<T>Mode switching</T>}>
         <RadioGroup value={settings.switching} onValueChange={(switching) => update({ switching })}>
           {SWITCHING.map(({ value, label, description }) => (
             <label key={value} className="flex cursor-pointer items-start gap-3 py-1.5">
@@ -101,24 +101,15 @@ function FusionSettings({ environmentId }: { readonly environmentId: Environment
             </label>
           ))}
         </RadioGroup>
-      </Section>
-      <Section title={<T>Default models</T>}>
+      </SettingsCard>
+      <SettingsCard title={<T>Default models</T>}>
         <div className="flex flex-col divide-y divide-border/60">
           {ATLAS_MODES.map((mode) => (
             <ModeRow key={mode} environmentId={environmentId} mode={mode} />
           ))}
         </div>
-      </Section>
+      </SettingsCard>
     </>
-  );
-}
-
-function Section({ title, children }: { readonly title: ReactNode; readonly children: ReactNode }) {
-  return (
-    <section className="atlas-card p-4">
-      <h3 className="mb-2 text-sm font-medium">{title}</h3>
-      {children}
-    </section>
   );
 }
 

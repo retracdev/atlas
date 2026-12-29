@@ -15,13 +15,11 @@ export type { AtlasCard };
 export type AtlasToolAccess = "read" | "write" | "destructive" | "external";
 
 /**
- * Atlas services a tool may use. The server hands a tool only the services it declares; anything
- * else is `undefined` in its context.
- *
- * - `conversation:read`: search and read messages of the Atlas conversation.
- * - `browser`: operate Atlas Browser, the Chromium the server runs.
+ * Services of Atlas a tool may use; it gets only those it declares. `conversation:read` searches and
+ * reads the conversation, `browser` operates Atlas Browser, and `mail` is Atlas's email inbox, whose
+ * tool is offered only while one is connected.
  */
-export type AtlasHostCapability = "conversation:read" | "browser";
+export type AtlasHostCapability = "conversation:read" | "browser" | "mail";
 
 /** A configuration value a tool needs, read from an environment variable of the Atlas server. */
 export interface AtlasToolConfigField {
@@ -224,6 +222,46 @@ export interface AtlasBrowserAccess {
   }) => Promise<string>;
 }
 
+/**
+ * Atlas's email inbox, for tools that declare `mail`. Every method answers with text for the model;
+ * the server decides who may be written to without asking the user, so a tool cannot skip it.
+ */
+export interface AtlasMailAccess {
+  /** For `turnContext`: the address, and what happened lately. */
+  readonly note: () => Promise<string | undefined>;
+  readonly inbox: (input: {
+    readonly search?: string | undefined;
+    readonly limit?: number | undefined;
+    readonly page?: string | undefined;
+  }) => Promise<string>;
+  readonly read: (input: { readonly message: string }) => Promise<string>;
+  readonly attachment: (input: {
+    readonly message: string;
+    readonly attachment: string;
+  }) => Promise<string>;
+  readonly send: (input: {
+    readonly to: ReadonlyArray<string>;
+    readonly cc?: ReadonlyArray<string> | undefined;
+    readonly subject: string;
+    readonly text: string;
+    readonly brief?: string | undefined;
+  }) => Promise<string>;
+  readonly reply: (input: {
+    readonly message: string;
+    readonly cc?: ReadonlyArray<string> | undefined;
+    readonly text: string;
+    readonly brief?: string | undefined;
+  }) => Promise<string>;
+  readonly contacts: () => Promise<string>;
+  readonly askToTrust: (input: {
+    readonly email: string;
+    readonly name: string;
+    readonly permission: "full" | "medium" | "ask";
+    readonly notes?: string | undefined;
+    readonly reason: string;
+  }) => Promise<string>;
+}
+
 export interface AtlasToolContext {
   /** Aborted when the call times out or is cancelled. Pass it to `fetch` and other async work. */
   readonly signal: AbortSignal;
@@ -234,6 +272,8 @@ export interface AtlasToolContext {
   readonly conversation: AtlasConversationReader | undefined;
   /** Present only when the tool declares `browser` and this server can run one. */
   readonly browser: AtlasBrowserAccess | undefined;
+  /** Present only when the tool declares `mail` and an inbox is connected. */
+  readonly mail: AtlasMailAccess | undefined;
   /** Identifies this call in logs and in `sourceMessageIds`-style references. */
   readonly executionId: string;
   /** The version of Atlas that is running, such as `2026.12.5`. */
@@ -315,6 +355,31 @@ export interface AtlasToolDefinition {
     input: { readonly userMessage: string },
     context: AtlasToolContext,
   ) => Promise<string | undefined>;
+  /**
+   * Optional. What every turn needs to know, whatever the user writes; it joins Atlas's
+   * instructions. It costs tokens on every message, so bound it yourself.
+   */
+  readonly standingContext?: (context: AtlasToolContext) => Promise<string | undefined>;
+  readonly upgrade?: AtlasToolUpgrade;
+}
+
+/** Has a model answer with data. It has no tools and sees only the prompt. */
+export type AtlasToolAsk = <Output extends EffectSchema.Top>(input: {
+  readonly prompt: string;
+  readonly output: Output;
+}) => Promise<Output["Type"]>;
+
+/**
+ * Work an update brings, such as sorting what the tool already keeps. Atlas does it once, in the
+ * background, and then shows one line: `<title> done · <version> Update`.
+ */
+export interface AtlasToolUpgrade {
+  /** Never reuse one: Atlas keeps the ids it is done with. */
+  readonly id: string;
+  readonly title: string;
+  readonly version: string;
+  /** `false` when there was nothing to do, which shows nothing. It runs again if it throws. */
+  readonly run: (context: AtlasToolContext, ask: AtlasToolAsk) => Promise<boolean>;
 }
 
 /** An action of a native tool: a name for something the provider does itself. */

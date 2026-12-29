@@ -6,6 +6,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { AutonomyWaiting } from "./atlasAutonomy/AutonomyWaiting";
 import { AtlasBrowserRequests } from "./atlasBrowser/AtlasBrowserRequests";
 import {
   draftRuntimeModeLimitsInstance,
@@ -4470,7 +4471,10 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     {isAtlasConversation && activeThreadRef ? (
-                      <AtlasBrowserRequests threadRef={activeThreadRef} />
+                      <>
+                        <AutonomyWaiting environmentId={activeThreadRef.environmentId} />
+                        <AtlasBrowserRequests threadRef={activeThreadRef} />
+                      </>
                     ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

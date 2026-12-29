@@ -165,6 +165,28 @@ export function atlasToolCallDetails(item: OrchestrationV2TurnItem): {
   };
 }
 
+export type AtlasNotice =
+  /** Such as an email that came in. Its Autonomy entry holds the rest. */
+  | {
+      readonly type: "event";
+      readonly entry: string;
+      readonly event: string | null;
+      readonly summary: string;
+    }
+  /** Work an update of Atlas brought is done. */
+  | { readonly type: "upgrade"; readonly title: string; readonly version: string };
+
+function atlasNoticeOf({
+  source,
+  summary,
+}: Extract<OrchestrationV2TurnItem, { type: "notification" }>): AtlasNotice | null {
+  if (source.kind !== "system") return null;
+  if (source.upgrade !== undefined) return { type: "upgrade", ...source.upgrade };
+  if (source.autonomy === undefined) return null;
+  const { entry, event } = source.autonomy;
+  return { type: "event", entry, event, summary };
+}
+
 export type TimelineEntry = (
   | {
       readonly id: string;
@@ -209,6 +231,15 @@ export type TimelineEntry = (
       readonly mode: AtlasMode;
       /** The switch opened its own run, which answers in place of the one that asked for it. */
       readonly startsResponse: boolean;
+      readonly projectedItem: OrchestrationV2ProjectedTurnItem;
+    }
+  | {
+      readonly id: string;
+      /** Something Atlas noticed or did by itself. */
+      readonly kind: "atlas-notice";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly notice: AtlasNotice;
       readonly projectedItem: OrchestrationV2ProjectedTurnItem;
     }
   | {
@@ -824,6 +855,20 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         runId: item.runId,
         mode: item.source.atlasMode,
         startsResponse: item.sourceRunId !== undefined,
+        projectedItem: row,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+    const notice = item.type === "notification" ? atlasNoticeOf(item) : null;
+    if (notice !== null) {
+      entries.push({
+        id: item.id,
+        kind: "atlas-notice",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        notice,
         projectedItem: row,
         ...attemptMetadata,
       });

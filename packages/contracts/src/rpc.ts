@@ -378,6 +378,13 @@ import {
   PreviewAdjustInput,
   PreviewSessionSnapshot,
 } from "./preview.ts";
+import {
+  AtlasAgentMailCommand,
+  AtlasAgentMailResult,
+  AtlasAutonomyAnswer,
+  AtlasAutonomyError,
+  AtlasAutonomyState,
+} from "./atlasAutonomy.ts";
 import { AtlasBrowserCommand, AtlasBrowserError, AtlasBrowserState } from "./atlasBrowser.ts";
 import { AtlasUpdateError, AtlasUpdateState } from "./atlasUpdate.ts";
 import {
@@ -633,6 +640,8 @@ export const WS_METHODS = {
   previewReportProfiles: "preview.reportProfiles",
   previewReportStatus: "preview.reportStatus",
   atlasBrowserCommand: "atlasBrowser.command",
+  atlasAutonomyAnswer: "atlasAutonomy.answer",
+  atlasAgentMailCommand: "atlasAgentMail.command",
   atlasUpdateCheck: "atlasUpdate.check",
   atlasUpdateStart: "atlasUpdate.start",
   previewStopLocalServer: "preview.stopLocalServer",
@@ -815,6 +824,7 @@ export const WS_METHODS = {
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
   subscribeAtlasBrowser: "subscribeAtlasBrowser",
+  subscribeAtlasAutonomy: "subscribeAtlasAutonomy",
   subscribeAtlasUpdate: "subscribeAtlasUpdate",
   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
@@ -2282,6 +2292,24 @@ const WsSubscribeAtlasBrowserRpc = Rpc.make(WS_METHODS.subscribeAtlasBrowser, {
   stream: true,
 });
 
+const WsAtlasAutonomyAnswerRpc = Rpc.make(WS_METHODS.atlasAutonomyAnswer, {
+  payload: AtlasAutonomyAnswer,
+  error: Schema.Union([AtlasAutonomyError, EnvironmentAuthorizationError]),
+});
+
+const WsAtlasAgentMailCommandRpc = Rpc.make(WS_METHODS.atlasAgentMailCommand, {
+  payload: AtlasAgentMailCommand,
+  success: AtlasAgentMailResult,
+  error: Schema.Union([AtlasAutonomyError, EnvironmentAuthorizationError]),
+});
+
+const WsSubscribeAtlasAutonomyRpc = Rpc.make(WS_METHODS.subscribeAtlasAutonomy, {
+  payload: Schema.Struct({}),
+  success: AtlasAutonomyState,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsAtlasUpdateCheckRpc = Rpc.make(WS_METHODS.atlasUpdateCheck, {
   payload: Schema.Struct({}),
   success: AtlasUpdateState,
@@ -3056,6 +3084,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewReportStatusRpc,
   WsAtlasBrowserCommandRpc,
   WsSubscribeAtlasBrowserRpc,
+  WsAtlasAutonomyAnswerRpc,
+  WsAtlasAgentMailCommandRpc,
+  WsSubscribeAtlasAutonomyRpc,
   WsAtlasUpdateCheckRpc,
   WsAtlasUpdateStartRpc,
   WsSubscribeAtlasUpdateRpc,

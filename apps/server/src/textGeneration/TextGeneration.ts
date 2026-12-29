@@ -47,7 +47,8 @@ type TextGenerationOp =
   | "generateBranchName"
   | "generateThreadTitle"
   | "generateReviewGuide"
-  | "generateTranscriptionPostProcessing";
+  | "generateTranscriptionPostProcessing"
+  | "generateIsolated";
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -87,7 +88,7 @@ export const make = Effect.gen(function* () {
     const rejectedId = selection.instanceId;
     if (textGenerator !== undefined && operation !== "generateReviewGuide") {
       return yield* invoke(
-        TextGenerationOperations.fromRunner("TextGenerator", textGenerator),
+        TextGenerationOperations.fromRunner("TextGenerator", textGenerator, { isolates: true }),
         selection,
       );
     }
@@ -96,6 +97,12 @@ export const make = Effect.gen(function* () {
     const investigates = (instanceId: string) =>
       instances.some(
         (instance) => instance.instanceId === instanceId && instance.investigatesCheckout === true,
+      );
+    const isolates = (instanceId: string) =>
+      instances.some(
+        (instance) =>
+          instance.instanceId === instanceId &&
+          instance.textGeneration.generateIsolated !== undefined,
       );
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
@@ -108,6 +115,7 @@ export const make = Effect.gen(function* () {
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
       cannotInvestigate ||
+      (operation === "generateIsolated" && !isolates(selection.instanceId)) ||
       selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
@@ -144,6 +152,7 @@ export const make = Effect.gen(function* () {
               provider.models.find((candidate) => candidate.slug === model)
                 ?.supportsTextGeneration !== false &&
               (operation !== "generateReviewGuide" || investigates(instanceId)) &&
+              (operation !== "generateIsolated" || isolates(instanceId)) &&
               !exhaustedUsageWindow(provider, now, model)
             );
           },
@@ -174,6 +183,19 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    generateIsolated: Effect.fn("TextGeneration.generateIsolated")(function (input) {
+      return generate("generateIsolated", input.modelSelection, null, (service, modelSelection) =>
+        service.generateIsolated === undefined
+          ? Effect.fail(
+              new TextGenerationError({
+                operation: "generateIsolated",
+                detail:
+                  "No model that can read untrusted text safely is ready. Set up Claude or Codex.",
+              }),
+            )
+          : service.generateIsolated({ ...input, modelSelection }),
+      );
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

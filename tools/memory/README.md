@@ -14,11 +14,17 @@ Atlas's long-term memory: curated facts about the user and their world, kept acr
 
 Categories: `profile`, `preferences`, `people`, `projects`, `decisions`, `routines`, `goals`, `instructions`, `notes`.
 
+## Core memories
+
+A core memory is one Atlas always knows: it is part of every turn's instructions instead of being looked up. Atlas marks a memory as core, or stops doing so, with `core` on Save and Update. There are at most 20, and each adds up to 600 characters, so they are for what matters in almost any conversation: a name, an allergy, how the user wants to be answered.
+
+After the update that brought core memories, Atlas goes through what it already knew once, in the background, and marks what belongs there.
+
 When Atlas should save, search, update and forget is in the system prompt (`apps/server/src/atlas/systemPrompt.ts`). In short: save durable things selectively, search before answering and before saving, update instead of duplicating, delete on request, and never store secrets.
 
 ## Each turn
 
-Before each turn, Memory adds a short note in front of the model: how many memories exist and up to three that match the user's new message by keyword. It costs no model call and never dumps the whole memory. The model searches or views when it needs more.
+Core memories come with every turn. Besides them, Memory adds a short note in front of the model: how many memories exist and up to three others that match the user's new message by keyword. It costs no model call and never dumps the whole memory. The model searches or views when it needs more.
 
 ## Storage
 
@@ -44,6 +50,7 @@ sourceMessageIds: ["message-1"]
 Oat flat white, no sugar.
 ```
 
+- A core memory has one more line, `core: true`.
 - Ids are stable: renaming or recategorizing a memory moves its file but keeps its id.
 - Writes are atomic (temporary file, then rename) and one at a time.
 - You can read and edit the files by hand. Memory notices changes on its next call. Keep the `--<id>.md` suffix in the file name.

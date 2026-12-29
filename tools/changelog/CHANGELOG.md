@@ -1,5 +1,13 @@
 # Atlas changelog
 
+## Next
+
+- Atlas has its own email address. Set it up in Settings → Connectors: tap AgentMail, paste your key, and you're done. Then ask Atlas to write to someone, or have people write to Atlas.
+- Meet Autonomy. Atlas can now help without being asked first. When an email comes in, Atlas reads it, answers if you've allowed that, and shows you what it did right in your conversation. When it isn't sure, it asks you.
+- Choose who Atlas trusts. Add people as trusted contacts, decide how much Atlas may do for each of them, and keep private notes about them. For anyone else, Atlas can prepare a reply, but nothing is sent until you say so.
+- You're in control. Pause Autonomy, choose what Atlas tells you about, set a daily limit, and look back at everything it did in Settings → Autonomy.
+- Core memories. The things Atlas should never forget, like your name or an allergy, now stay with it all the time. After this update, Atlas picks them from what it already knows about you, all by itself.
+
 ## 2026.12.7 (2026-12-29)
 
 - Say hello to Code. When Atlas works with files or runs something for you, you'll see it as its own tool, just like Web or Memory. Tap it to see exactly what Atlas did.

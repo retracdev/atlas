@@ -46,6 +46,8 @@ export interface Request<S extends Schema.Top> {
         readonly projectCwd: string;
       }
     | undefined;
+  /** The prompt holds text from strangers: run without any tool, or fail. */
+  readonly isolated?: boolean | undefined;
 }
 
 const INVESTIGATION_TIMEOUT_MS = 15 * 60_000;
@@ -125,6 +127,8 @@ export function fromRunner(
     readonly timesResponse?: boolean;
     /** The runner makes the model reply in `outputSchema`, so prompts need not ask for JSON. */
     readonly enforcesOutputSchema?: boolean;
+    /** The runner honors `isolated`. */
+    readonly isolates?: boolean;
   },
 ): ProviderTextGeneration {
   const run: Runner = options?.timesResponse
@@ -244,6 +248,18 @@ export function fromRunner(
     });
   });
 
+  const generateIsolated: NonNullable<ProviderTextGeneration["generateIsolated"]> = (input) =>
+    run({
+      operation: "generateIsolated",
+      cwd: input.cwd,
+      prompt: options?.enforcesOutputSchema
+        ? input.prompt
+        : `${input.prompt}\n\nReply with only the JSON object described above, without Markdown fences.`,
+      outputSchema: input.outputSchema,
+      modelSelection: input.modelSelection,
+      isolated: true,
+    }).pipe(Effect.withSpan(`${name}.generateIsolated`));
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -251,5 +267,6 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    ...(options?.isolates === true ? { generateIsolated } : {}),
   } satisfies ProviderTextGeneration;
 }

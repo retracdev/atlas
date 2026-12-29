@@ -206,7 +206,10 @@ const layerNoAtlasTools = Layer.succeed(
     catalog: [],
     execute: () => Effect.die("no Atlas Tools in this test"),
     turnContext: () => Effect.succeed(""),
+    standingContext: Effect.succeed(""),
+    upgrades: [],
     provideBrowser: () => Effect.void,
+    provideMail: () => Effect.void,
     events: Stream.empty,
   }),
 );

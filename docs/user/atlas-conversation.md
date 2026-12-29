@@ -29,7 +29,7 @@ Everything you and Atlas say is saved on the server with its timestamp, along wi
 Atlas does not reread the whole conversation for every message. Each message you send starts a fresh session with the model you picked, which receives:
 
 - Atlas's instructions and the list of its tools.
-- A few saved memories that match your message, if any (see [Memory](#memory)).
+- Its core memories, and a few others that match your message (see [Memory](#memory)).
 - The few most recent messages before yours (four by default).
 - Your new message and its attachments.
 
@@ -68,6 +68,8 @@ The browser needs a [one-time setup](./install.md#browser) on most Linux machine
 
 Atlas keeps long-term notes about you and your world: preferences, people, projects, decisions, routines, standing instructions. It saves things that are likely to matter later, checks its memory before answering questions that depend on it, and corrects memories when you tell it something changed. Ask it to remember something and it will; ask it to forget something and it deletes that memory (your conversation history still has the messages).
 
+Some things Atlas should know at all times, such as your name, an allergy, or how you like your answers. Those are **core memories**: they are always in front of Atlas, so it never has to look them up. Atlas decides what belongs there and changes it over time, and you can ask it to add or remove one.
+
 Memories are plain Markdown files in `~/.atlas/atlas/tools/memory/`, one per memory, grouped by category. You can read, edit or back them up; Atlas picks up edits on its next use. Atlas avoids saving passwords and similar secrets, but do not ask it to remember them.
 
 ### History
@@ -79,6 +81,16 @@ It also knows which model answered each message, so you can ask for statistics: 
 ### Changelog
 
 Ask "What's new in Atlas?" and Atlas tells you what changed in the version you are running, or in earlier ones.
+
+### AgentMail
+
+Atlas can have an email address of its own, to write to people and to be written to. It uses [AgentMail](https://agentmail.to).
+
+1. Create an API key in the [AgentMail console](https://console.agentmail.to).
+2. In Atlas, open **Settings → Connectors**, choose **AgentMail**, and paste the key.
+3. Pick an address, and choose **Connect**.
+
+Then ask Atlas to email someone, or to look something up in its inbox. When an email comes in, [Autonomy](#autonomy) takes care of it. The key stays on the computer Atlas runs on, and Atlas's models never see it. To stop, choose AgentMail again and disconnect.
 
 ### Sports
 
@@ -103,6 +115,26 @@ There are three modes, each with its own model:
 With **Auto**, Atlas decides. When a message needs a more capable mode, it switches right away and that mode answers you. When you are only chatting again, it goes back for your next message, and it also starts over in Chatting after 30 minutes without messages. Each switch shows in the conversation. To stay in one mode, choose it next to Fusion in the model picker; Atlas then can't leave it, and tells you when a request needs another.
 
 In **Settings → Fusion** you can choose the model for each mode, and set **Mode switching** to **Manual** to have Atlas ask before it moves to a more capable mode. If a mode's model isn't available, Fusion uses the model of the closest mode. To use one model without modes, pick it in the model picker as usual.
+
+## Autonomy
+
+Autonomy lets Atlas do things without a message from you. For now it reacts to emails sent to Atlas's [AgentMail](#agentmail) address, and it works whether or not Atlas is open somewhere.
+
+When an email arrives, it shows in the conversation as **Autonomy · Incoming email**, with what Atlas did and a summary. If Atlas needs you, there is a card where you can change the answer, send it, or leave the email alone. **Settings → Autonomy** has a list of everything Atlas did, and lets you pause it, choose what you hear about, and limit how many emails Atlas handles in a day.
+
+### Trusted contacts
+
+In **Settings → Connectors** you choose who Atlas may answer:
+
+- **Full**: Atlas does what they ask, as if you had asked. Best for yourself.
+- **Medium**: Atlas answers simple questions and follow-ups on its own, and asks you about the rest.
+- Everyone else: Atlas may prepare an answer, but you decide. You can reply once, or add them to your contacts from the card.
+
+Notes on a contact help Atlas know who they are. Atlas doesn't share them.
+
+Trusting someone has limits that Atlas can't be talked out of. It always asks you before an email about money, an agreement or private information goes out. It also asks when it can't confirm that an email really comes from the address it shows, or when the email hides text you wouldn't see.
+
+If you turn trusted contacts off, everyone who writes gets the permission you pick there. The limits above still apply.
 
 ## Appearance
 

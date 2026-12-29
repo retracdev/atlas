@@ -351,7 +351,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const first = yield* loadTools({ dataDir });
       assert.deepStrictEqual(
         first.catalog.map((tool) => tool.id),
-        ["browser", "changelog", "history", "memory", "sports", "code", "web"],
+        ["agentmail", "browser", "changelog", "history", "memory", "sports", "code", "web"],
       );
       const memory = (tools: typeof first, actionId: string, input: unknown) =>
         callTool(tools, "memory")(actionId, input);
@@ -385,6 +385,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const viewed = yield* memory(second, "view", { id });
       assert.strictEqual(viewed.memory.content, "Black coffee now.");
       assert.isFalse(yield* fs.exists(file));
+
+      assert.strictEqual(yield* second.standingContext, "");
+      yield* memory(second, "update", { id, core: true });
+      const third = yield* loadTools({ dataDir });
+      assert.include(yield* third.standingContext, "Black coffee now.");
+      yield* memory(third, "update", { id, core: false });
+      assert.strictEqual(yield* third.standingContext, "");
+      const [upgrade] = third.upgrades;
+      assert.isTrue(yield* upgrade!.run(async () => ({ core: [id, "m-00000000"] }) as never));
+      assert.include(yield* third.standingContext, id);
 
       yield* memory(second, "delete", { id });
       assert.strictEqual((yield* failureOf(memory(second, "view", { id }))).code, "not_found");

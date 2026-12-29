@@ -550,6 +550,14 @@ const layerBase: Layer.Layer<
       };
     });
 
+    /** Where a notification of no run belongs: after everything so far, not before the first run. */
+    const latestRunOrdinal = Effect.fnUntraced(function* (threadId: ThreadId) {
+      const rows = yield* sql<{ readonly ordinal: number | null }>`
+        SELECT MAX(ordinal) AS ordinal FROM orchestration_v2_projection_runs
+        WHERE thread_id = ${threadId} AND status <> 'queued'`;
+      return rows[0]?.ordinal ?? undefined;
+    });
+
     const normalizeEvents = (
       events: ReadonlyArray<OrchestrationV2DomainEvent>,
       moveTurnItemToEnd?: OrchestrationV2TurnItem["id"],
@@ -573,7 +581,11 @@ const layerBase: Layer.Layer<
             if (event.type !== "turn-item.updated") return event;
             const payload = yield* turnItemPositions.normalize(
               event.payload,
-              event.payload.runId === null ? undefined : runOrdinals.get(event.payload.runId),
+              event.payload.runId !== null
+                ? runOrdinals.get(event.payload.runId)
+                : event.payload.type === "notification"
+                  ? yield* latestRunOrdinal(event.threadId)
+                  : undefined,
               event.payload.id === moveTurnItemToEnd,
             );
             return { ...event, payload };

@@ -70,9 +70,19 @@ export const isAtlasModeOpener = (item: OrchestrationV2TurnItem): boolean =>
 export const atlasModeRequestText = (
   mode: AtlasMode,
   messages: ReadonlyArray<{ readonly text: string }>,
+  /** What Atlas was told about the event that began the work, when that was not the user. */
+  event?: string,
 ): string =>
   [
-    `Fusion moved the conversation to ${ATLAS_MODE_NAMES[mode]} so you can answer the user's latest request yourself. Do the work and reply to the user directly, without mentioning the switch. What the user wrote:`,
+    ...(event === undefined
+      ? [
+          `Fusion moved the conversation to ${ATLAS_MODE_NAMES[mode]} so you can answer the user's latest request yourself. Do the work and reply to the user directly, without mentioning the switch. What the user wrote:`,
+        ]
+      : [
+          `Fusion moved the conversation to ${ATLAS_MODE_NAMES[mode]} so you can finish what you began for the event below. Do the work without mentioning the switch.`,
+          event,
+          ...(messages.length === 0 ? [] : ["The user wrote this meanwhile:"]),
+        ]),
     ...messages.map(({ text }) => text.trim()).filter((text) => text !== ""),
   ].join("\n\n");
 

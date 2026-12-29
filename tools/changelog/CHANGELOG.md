@@ -1,6 +1,6 @@
 # Atlas changelog
 
-## Next
+## 2026.12.6 (2026-12-29)
 
 - Coding now gets Atlas's most powerful level. With Fusion on, Atlas steps up to Advanced Work before it writes or runs code, and keeps the lighter levels for simple things.
 

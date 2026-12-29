@@ -77,6 +77,8 @@ Atlas's settings are `/settings`, in `apps/web/src/components/atlasSettings`. T3
 
 - Do not update the legacy settings when a feature is added, changed, or removed. They are kept only until Atlas replaces them. Fix them only where a change breaks the build.
 - The developer says which settings and categories Atlas gets. Do not add any on your own; suggest one in your reply instead.
+- The sidebar's order is the developer's, not alphabetical; ask where a new tab goes. Every tab except About starts with `SettingsTabHeader`.
+- Atlas has seven colors the user picks from (`apps/web/src/atlasColor.ts`). Give new Atlas screens `atlas-surface`, and use `primary` or `--atlas-mark` instead of a fixed blue. A new color also needs a paint in `scripts/render-atlas-mark.ts`.
 
 ## Releasing and deploying Atlas
 

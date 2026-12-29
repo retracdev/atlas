@@ -2,7 +2,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { msg, T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
-import markUrl from "~/assets/atlas-mark-large.webp";
+import { atlasMarkUrl, useAtlasColor } from "../../atlasColor";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { toastManager } from "../ui/toast";
 import { useAtlasUpdateState } from "./useAtlasUpdate";
@@ -28,6 +28,7 @@ async function readServerVersion(signal: AbortSignal): Promise<string | null> {
  */
 export function AtlasUpdateHost() {
   const m = useMessages();
+  const color = useAtlasColor();
   const state = useAtlasUpdateState(usePrimaryEnvironmentId());
   // Kept here because the server's own state is gone while it restarts.
   const [target, setTarget] = useState<string | null>(null);
@@ -79,7 +80,12 @@ export function AtlasUpdateHost() {
     <AlertDialogPrimitive.Root open={covering}>
       <AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Popup className="atlas-surface fixed inset-0 z-[200] flex flex-col items-center justify-center gap-3 p-6 text-center text-foreground outline-none transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0">
-          <img src={markUrl} alt="" draggable={false} className="size-48 sm:size-60" />
+          <img
+            src={atlasMarkUrl(color, "large")}
+            alt=""
+            draggable={false}
+            className="size-48 sm:size-60"
+          />
           <AlertDialogPrimitive.Title className="text-3xl font-semibold tracking-tight sm:text-5xl">
             <T>Atlas is updating...</T>
           </AlertDialogPrimitive.Title>

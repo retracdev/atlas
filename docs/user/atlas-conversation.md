@@ -80,6 +80,10 @@ Sports needs an [API-Sports](https://api-sports.io) key, set as `API_SPORTS_KEY`
 
 Pick a different model or reasoning effort in the composer at any time. The next message runs on it, in the same conversation, with the same recent messages.
 
+## Appearance
+
+**Settings → Appearance** sets light, dark or automatic, and Atlas's color. The color changes the logo, the buttons and your messages. Each browser keeps its own choice.
+
 ## Settings
 
 Atlas keeps its own files in the `atlas` folder inside the server's data directory (`~/.atlas/atlas` when you start the server with `--base-dir ~/.atlas`):

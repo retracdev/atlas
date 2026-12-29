@@ -553,21 +553,34 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-/* Atlas's own screens: a very light blue, Inter, and squircle corners where the browser has them. */
+/* Atlas's own screens: a very light tint of its color, Inter, and squircle corners where the browser
+   has them. */
 @utility atlas-surface {
-  background: oklch(0.975 0.014 245);
+  --atlas-surface: oklch(0.975 calc(0.014 * var(--atlas-chroma, 1)) var(--atlas-hue, 245));
+  --contrast-accent: oklch(0.93 calc(0.03 * var(--atlas-chroma, 1)) var(--atlas-hue, 245));
+  --control-radius: 1rem;
+  background: var(--atlas-surface);
   font-family: "Inter Variable", Inter, sans-serif;
   corner-shape: squircle;
-  --contrast-accent: oklch(0.93 0.03 245);
-  --control-radius: 1rem;
 
   @variant dark {
-    background: oklch(0.235 0.03 255);
-    --contrast-accent: oklch(0.31 0.04 255);
+    --atlas-surface: oklch(0.235 calc(0.03 * var(--atlas-chroma, 1)) var(--atlas-hue, 255));
+    --contrast-accent: oklch(0.31 calc(0.04 * var(--atlas-chroma, 1)) var(--atlas-hue, 255));
   }
 
   & [data-slot="button"] {
     corner-shape: squircle;
+  }
+}
+
+/* A group of settings on an Atlas screen. */
+@utility atlas-card {
+  border-radius: 1.5rem;
+  corner-shape: squircle;
+  background: rgb(255 255 255 / 65%);
+
+  @variant dark {
+    background: rgb(255 255 255 / 5%);
   }
 }
 
@@ -734,16 +747,41 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
-@keyframes atlas-mark-spin {
-  to {
-    transform: translateX(calc(-100% * 44 / 45));
+@keyframes atlas-petals-turn {
+  0%,
+  30% {
+    transform: rotate(0);
+  }
+  70%,
+  100% {
+    transform: rotate(90deg);
   }
 }
 
-@utility atlas-mark-spin {
-  animation: atlas-mark-spin 1.25s steps(44) 2;
-  animation-play-state: var(--visible-animation-state, paused);
-  will-change: var(--visible-animation-will-change, auto);
+/* 5.88% is 80 units of the mark's 1360-unit view box. */
+@keyframes atlas-petals-spread {
+  0%,
+  12%,
+  88%,
+  100% {
+    transform: translate(0, 0);
+  }
+  45%,
+  55% {
+    transform: translate(5.88%, -5.88%);
+  }
+}
+
+@utility atlas-petals-turn {
+  animation: atlas-petals-turn 2.4s cubic-bezier(0.7, 0, 0.3, 1);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility atlas-petals-spread {
+  animation: atlas-petals-spread 2.4s cubic-bezier(0.7, 0, 0.3, 1);
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -1449,6 +1487,126 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --sidebar-stage-fade: var(--card);
     --terminal-cursor: rgb(180 203 255);
     --terminal-selection-background: rgb(180 203 255 / 25%);
+  }
+}
+
+/* Atlas's colors. A legacy theme brings its own, so these stand back for one. The bubble keeps blue's
+   lightness in every hue, which is what the context chips' contrast is solved against. */
+[data-atlas-color="blue"] {
+  --atlas-mark: #0866ff;
+}
+
+[data-atlas-color="cream"] {
+  --atlas-mark: #e3c878;
+}
+
+:root[data-atlas-color="cream"] {
+  --atlas-hue: 90;
+  --atlas-chroma: 0.9;
+}
+
+:root[data-atlas-color="cream"]:not([data-theme-id]) {
+  --primary: oklch(0.52 0.095 82);
+
+  @variant dark {
+    --primary: oklch(0.88 0.075 90);
+    --primary-foreground: #2b2412;
+  }
+}
+
+[data-atlas-color="sage"] {
+  --atlas-mark: #8fb08b;
+}
+
+:root[data-atlas-color="sage"] {
+  --atlas-hue: 148;
+  --atlas-chroma: 0.7;
+}
+
+:root[data-atlas-color="sage"]:not([data-theme-id]) {
+  --primary: oklch(0.49 0.065 150);
+
+  @variant dark {
+    --primary: oklch(0.79 0.065 148);
+    --primary-foreground: #142016;
+  }
+}
+
+[data-atlas-color="purple"] {
+  --atlas-mark: #a287f4;
+}
+
+:root[data-atlas-color="purple"] {
+  --atlas-hue: 300;
+  --atlas-chroma: 1;
+}
+
+:root[data-atlas-color="purple"]:not([data-theme-id]) {
+  --primary: oklch(0.53 0.2 296);
+
+  @variant dark {
+    --primary: oklch(0.585 0.19 296);
+  }
+}
+
+[data-atlas-color="pink"] {
+  --atlas-mark: #f26fae;
+}
+
+:root[data-atlas-color="pink"] {
+  --atlas-hue: 355;
+  --atlas-chroma: 1;
+}
+
+:root[data-atlas-color="pink"]:not([data-theme-id]) {
+  --primary: oklch(0.55 0.2 358);
+
+  @variant dark {
+    --primary: oklch(0.59 0.2 358);
+  }
+}
+
+[data-atlas-color="red"] {
+  --atlas-mark: #e5333a;
+}
+
+:root[data-atlas-color="red"] {
+  --atlas-hue: 22;
+  --atlas-chroma: 1;
+}
+
+:root[data-atlas-color="red"]:not([data-theme-id]) {
+  --primary: oklch(0.53 0.205 26);
+
+  @variant dark {
+    --primary: oklch(0.575 0.205 26);
+  }
+}
+
+[data-atlas-color="orange"] {
+  --atlas-mark: #f57a1c;
+}
+
+:root[data-atlas-color="orange"] {
+  --atlas-hue: 55;
+  --atlas-chroma: 1;
+}
+
+:root[data-atlas-color="orange"]:not([data-theme-id]) {
+  --primary: oklch(0.55 0.15 45);
+
+  @variant dark {
+    --primary: oklch(0.75 0.165 55);
+    --primary-foreground: #2a1503;
+  }
+}
+
+:root[data-atlas-color]:not([data-atlas-color="blue"], [data-theme-id]) {
+  --message-surface: oklch(0.91 calc(0.045 * var(--atlas-chroma)) var(--atlas-hue));
+
+  @variant dark {
+    --message-surface: oklch(0.85 calc(0.08 * var(--atlas-chroma)) var(--atlas-hue));
+    --message-foreground: oklch(0.22 calc(0.045 * var(--atlas-chroma)) var(--atlas-hue));
   }
 }
 

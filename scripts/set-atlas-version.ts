@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-date -- a small release step with no Effect runtime.
 /**
- * Writes Atlas's version into its manifests and prints it. Versions are `year.month.count`, so the
+ * Writes Atlas's version into its manifests and prints it, and gives what the changelog lists under
+ * "Next" that version. Versions are `year.month.count`, so the
  * next one after 2026.12.3 is 2026.12.4 in December and 2027.1.1 in January.
  *
  *   node scripts/set-atlas-version.ts [version]
@@ -40,4 +41,12 @@ if (difference === undefined || difference < 0) {
 for (const { path, text } of manifests) {
   NodeFS.writeFileSync(path, text.replace(`"version": "${current}"`, `"version": "${next}"`));
 }
+const changelog = NodePath.join(root, "tools/changelog/CHANGELOG.md");
+NodeFS.writeFileSync(
+  changelog,
+  NodeFS.readFileSync(changelog, "utf8").replace(
+    /^## Next$/m,
+    `## ${next} (${today.toISOString().slice(0, 10)})`,
+  ),
+);
 console.log(next);

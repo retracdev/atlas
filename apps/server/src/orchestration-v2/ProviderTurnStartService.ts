@@ -1,5 +1,8 @@
 import {
+  ATLAS_MODE_NAMES,
   WORKSPACE_MISSING_ERROR_CODE,
+  atlasModeCovers,
+  isAtlasFusionActive,
   isAtlasThreadId,
   missingWorkspaceMessage,
 } from "@t3tools/contracts";
@@ -57,6 +60,12 @@ import {
   renderAtlasTurnContext,
   selectAtlasWindow,
 } from "../atlas/atlasTurnContext.ts";
+import {
+  ATLAS_WORK_ITEM_TYPES,
+  isAtlasWorkItem,
+  isChatOnlyExchange,
+  renderAtlasMode,
+} from "../atlas/atlasModes.ts";
 import { ATLAS_SYSTEM_PROMPT } from "../atlas/systemPrompt.ts";
 import {
   CLAUDE_PROVIDER,
@@ -523,6 +532,53 @@ export const layer: Layer.Layer<
     const atlasConfig = yield* AtlasConfig.AtlasConfig;
     const atlasTools = yield* AtlasTools.AtlasTools;
 
+    /** The reaction an emoji-only answer becomes, and Fusion's step back to Chatting. */
+    const atlasClosingItems = Effect.fn("ProviderTurnStartService.atlasClosingItems")(function* (
+      threadId: ThreadId,
+      runId: RunId,
+    ) {
+      const { turnItems } = yield* projectionStore.getThreadRecords(threadId, ["turnItems"], {
+        turnItemTypes: ["user_message", "assistant_message", "notification"],
+        turnItemRunIds: [runId],
+      });
+      const reaction = emojiAnswerAsReaction(turnItems);
+      const closing: Array<OrchestrationV2TurnItem> = reaction === null ? [] : [reaction];
+      const run = yield* projectionStore.getRun(threadId, runId);
+      if (run?.atlasMode === undefined || run.atlasMode === "chatting") return closing;
+      if (!isChatOnlyExchange(turnItems)) return closing;
+      const { atlasFusion } = yield* serverSettings.getSettings;
+      if (!isAtlasFusionActive(atlasFusion) || atlasFusion.level !== "auto") return closing;
+      const work = yield* projectionStore.getTurnItemTail(threadId, {
+        runIds: [runId],
+        types: ATLAS_WORK_ITEM_TYPES,
+        limit: 20,
+      });
+      if (work.some(isAtlasWorkItem)) return closing;
+      const now = yield* DateTime.now;
+      const summary = `Switching to ${ATLAS_MODE_NAMES.chatting}`;
+      closing.push({
+        type: "notification",
+        source: { kind: "system", atlasMode: "chatting" },
+        outcome: "updated",
+        summary,
+        id: idAllocator.derive.runSignalTurnItem({ runId, signal: "atlas-mode:chat-only" }),
+        threadId,
+        runId,
+        nodeId: run.rootNodeId,
+        providerThreadId: run.providerThreadId,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: Math.max(...[...turnItems, ...work].map((item) => item.ordinal)) + 1,
+        status: "completed",
+        title: summary,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      });
+      return closing;
+    });
+
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
       readonly threadId: ThreadId;
@@ -621,19 +677,13 @@ export const layer: Layer.Layer<
               }),
               Effect.catchCause(() => Effect.undefined),
             ),
-        loadEmojiAnswerReaction: () =>
+        loadClosingItems: () =>
           !isAtlasThreadId(input.threadId)
-            ? Effect.succeed(null)
-            : projectionStore
-                .getThreadRecords(input.threadId, ["turnItems"], {
-                  turnItemTypes: ["user_message", "assistant_message"],
-                  turnItemRunIds: [input.runId],
-                })
-                .pipe(
-                  Effect.map(({ turnItems }) => emojiAnswerAsReaction(turnItems)),
-                  // The emoji then stays a message, which still answers the user.
-                  Effect.catchCause(() => Effect.succeed(null)),
-                ),
+            ? Effect.succeed([])
+            : atlasClosingItems(input.threadId, input.runId).pipe(
+                // The emoji then stays a message and Fusion its mode, which still answers the user.
+                Effect.catchCause(() => Effect.succeed([])),
+              ),
       };
     };
 
@@ -2039,6 +2089,23 @@ export const layer: Layer.Layer<
           windowMessages.length === 0
             ? []
             : yield* projectionStore.listReactedTurnItems(projection.thread.id, windowRunIds);
+        const mode = run.atlasMode;
+        const offered = [
+          ...atlasTools.tools
+            .filter((tool) => tool.available)
+            .map((tool) => ({
+              displayName: tool.definition.displayName,
+              description: tool.definition.description,
+              toolNames: tool.actions.map((action) => action.mcpName),
+              mode: tool.definition.mode ?? ("chatting" as const),
+            })),
+          ...atlasTools.nativeTools.map(({ definition }) => ({
+            displayName: definition.displayName,
+            description: definition.description,
+            toolNames: [],
+            mode: "chatting" as const,
+          })),
+        ];
         atlasContext = renderAtlasTurnContext({
           systemPrompt: ATLAS_SYSTEM_PROMPT,
           window: selectAtlasWindow({
@@ -2051,22 +2118,17 @@ export const layer: Layer.Layer<
           maxCharsPerMessage: settings.contextMessageMaxChars,
           now: yield* DateTime.now,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          tools: [
-            ...atlasTools.tools
-              .filter((tool) => tool.available)
-              .map((tool) => ({
-                displayName: tool.definition.displayName,
-                description: tool.definition.description,
-                toolNames: tool.actions.map((action) => action.mcpName),
-              })),
-            ...atlasTools.nativeTools.map(({ definition }) => ({
-              displayName: definition.displayName,
-              description: definition.description,
-              toolNames: [],
-            })),
-          ],
+          tools: offered.filter((tool) => mode === undefined || atlasModeCovers(mode, tool.mode)),
+          mode:
+            mode === undefined
+              ? undefined
+              : renderAtlasMode({
+                  mode,
+                  level: (yield* serverSettings.getSettings).atlasFusion.level,
+                  tools: offered,
+                }),
           // Cheap local lookups (such as keyword-matched memories), capped by Atlas settings.
-          toolContext: yield* atlasTools.turnContext(providerMessage.text),
+          toolContext: yield* atlasTools.turnContext(providerMessage.text, mode),
         });
       }
       const turnContext = [
@@ -3676,7 +3738,7 @@ export const layer: Layer.Layer<
         shouldFinalizeRun: runControls.shouldFinalizeRun,
         hasUnpairedRunInterruptRequest: runControls.hasUnpairedRunInterruptRequest,
         loadRunInterruptReason: runControls.loadRunInterruptReason,
-        loadEmojiAnswerReaction: runControls.loadEmojiAnswerReaction,
+        loadClosingItems: runControls.loadClosingItems,
         hasWorkspaceMoved: runControls.hasWorkspaceMoved,
         loadDroppedInlineHandoffs: () =>
           inlineDeliveryLock.withPermits(1)(

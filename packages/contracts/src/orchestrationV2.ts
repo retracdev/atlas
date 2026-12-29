@@ -49,7 +49,7 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
-import { AtlasReactionEmoji, AtlasSource } from "./atlas.ts";
+import { AtlasMode, AtlasReactionEmoji, AtlasSource } from "./atlas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
@@ -991,6 +991,8 @@ export const OrchestrationV2Run = Schema.Struct({
   workspacePreparation: Schema.optional(OrchestrationV2ThreadLaunchWorkspaceStrategy),
   /** Starts a new provider conversation; earlier runs stay visible but never reach the provider. */
   freshContext: Schema.optional(Schema.Boolean),
+  /** The Fusion mode an Atlas run works in. Absent when the user picked a model instead. */
+  atlasMode: Schema.optional(AtlasMode),
   /** The JSON Schema of the result this run was asked to return as data. */
   outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
   /**
@@ -1695,6 +1697,8 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
     Schema.Struct({
       kind: Schema.Literal("system"),
       launchedThreadId: Schema.optional(ThreadId),
+      /** Atlas moved to this Fusion mode: for this run, or, after a step down, from the next one. */
+      atlasMode: Schema.optional(AtlasMode),
     }),
   ],
   (kind) => Schema.Struct({ kind }),
@@ -4149,6 +4153,16 @@ const OrchestrationV2InternalCommand = Schema.Union([
     emoji: AtlasReactionEmoji,
     /** Words from the message to react to, when it is not the latest one. */
     quote: Schema.optional(Schema.String),
+  }),
+  /**
+   * Atlas's running turn asks Fusion for another mode. A more capable one takes the user's request
+   * over in a run of its own; a lighter one starts with the next message.
+   */
+  Schema.Struct({
+    type: Schema.Literal("atlas.mode.switch"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    mode: AtlasMode,
   }),
   /** Adds to the web pages the running turn's answer relies on. */
   Schema.Struct({

@@ -1,22 +1,13 @@
+import { ATLAS_COLORS, type AtlasColor } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
 import { getThemeSnapshot, setTheme } from "./hooks/useTheme";
 
-/** In the order the picker shows them. `index.css` holds their values. */
-export const ATLAS_COLORS = ["blue", "cream", "sage", "purple", "pink", "red", "orange"] as const;
-export type AtlasColor = (typeof ATLAS_COLORS)[number];
-
+// A copy of the server's choice, so the first paint already has the color.
 const STORAGE_KEY = "atlas:color";
 const listeners = new Set<() => void>();
 
-function readAtlasColor(): AtlasColor {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return ATLAS_COLORS.find((color) => color === stored) ?? "blue";
-  } catch {
-    return "blue";
-  }
-}
+const readAtlasColor = (): AtlasColor => storedAtlasColor() ?? "blue";
 
 let current = readAtlasColor();
 
@@ -33,7 +24,18 @@ if (typeof document !== "undefined") {
   });
 }
 
-export function setAtlasColor(color: AtlasColor) {
+/** Null when this browser never had a color of its own. */
+export function storedAtlasColor(): AtlasColor | null {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return ATLAS_COLORS.find((color) => color === stored) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Colors this browser. `useSetAtlasAppearance` saves a choice for every device. */
+export function applyAtlasColor(color: AtlasColor) {
   try {
     window.localStorage.setItem(STORAGE_KEY, color);
   } catch {
@@ -51,6 +53,8 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
   };
 }
+
+export const getAtlasColor = () => current;
 
 export function useAtlasColor(): AtlasColor {
   return useSyncExternalStore(subscribe, () => current);

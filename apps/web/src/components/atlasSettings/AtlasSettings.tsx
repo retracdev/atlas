@@ -1,15 +1,20 @@
+import { useLocation } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { InfoIcon, PaletteIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
+import { FUSION_NAME } from "../atlasFusion/fusion";
+import { FusionIcon } from "../atlasFusion/FusionIcon";
 import { Button } from "../ui/button";
 import { AboutTab } from "./AboutTab";
 import { AppearanceTab } from "./AppearanceTab";
+import { FusionTab } from "./FusionTab";
 
 /** The developer sets the order; it is not alphabetical. */
 const TABS = [
   { id: "appearance", label: msg("Appearance"), icon: PaletteIcon, Content: AppearanceTab },
+  { id: "fusion", label: FUSION_NAME, icon: FusionIcon, Content: FusionTab },
   { id: "about", label: msg("About"), icon: InfoIcon, Content: AboutTab },
 ] as const;
 
@@ -17,7 +22,10 @@ const TABS = [
 export function AtlasSettings() {
   const gt = useGT();
   const m = useMessages();
-  const [selected, setSelected] = useState<(typeof TABS)[number]>(TABS[0]);
+  const requested = useLocation({ select: ({ search }) => search.tab });
+  const [selected, setSelected] = useState<(typeof TABS)[number]>(
+    () => TABS.find((tab) => tab.id === requested) ?? TABS[0],
+  );
   return (
     <AppRouteModal label={gt`Settings`} appearance="atlas">
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
@@ -42,7 +50,7 @@ export function AtlasSettings() {
             ))}
           </nav>
         </aside>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto scrollbar-gutter-both px-4 py-6 sm:pt-14">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center overflow-y-auto scrollbar-gutter-both px-4 py-6 sm:mt-12 sm:pt-2">
           <selected.Content />
         </div>
       </div>

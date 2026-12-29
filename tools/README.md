@@ -4,7 +4,7 @@ Atlas Tools give Atlas abilities beyond conversation: remembering things, search
 
 There are two kinds:
 
-- **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations.
+- **Direct tools** are run by Atlas: this guide is mostly about them. Memory (`memory/`) and History (`history/`) are built in and are the reference implementations. Changelog (`changelog/`) is the smallest one.
 - **[Native tools](#native-tools)** are run by the model's own provider, and Atlas only presents them. Web (`web/`) is built in and is the reference implementation.
 
 Sports (`sports/`) is the reference for a tool that wraps a REST API and for one that shows [cards](#cards). Browser (`browser/`) is the reference for a tool that puts a service of the server in the model's hands.
@@ -110,7 +110,7 @@ export default defineAtlasTool(({ Schema }) => ({
 ```
 
 3. Add `tools/<id>/icon.png` and a short `tools/<id>/README.md`.
-4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded history, memory, weather, web`.
+4. Restart Atlas (`systemctl --user restart atlas` on the Atlas machine). The log says `Atlas Tools: loaded browser, changelog, history, memory, sports, weather, web`.
 
 No change to Atlas Core is needed: not to the server, the web app, the prompt, or a list of tools.
 
@@ -179,8 +179,13 @@ Schema tips:
 | `conversation`         | Read-only conversation search and retrieval, only for tools that declare `conversation:read`. |
 | `browser`              | Atlas Browser, only for tools that declare `browser`. Approvals happen inside it.             |
 | `executionId`, `now()` | This call's id and the current time.                                                          |
+| `atlasVersion`         | The version of Atlas that is running.                                                         |
 | `showCard(card)`       | Shows the user a [card](#cards) above the answer.                                             |
 | `log(message, fields)` | The server log, under the tool's name. Never log secrets or user content.                     |
+
+### Fusion mode (optional)
+
+Under [Fusion](../docs/user/atlas-conversation.md#fusion), a tool can be kept for more capable models. Set `mode: "moderate"` or `mode: "advanced"` on the definition, as Browser does. In a lighter mode the tool's actions are not offered, the model is told which mode has them, and a call fails with `wrong_mode`. Leave `mode` out for a tool that suits conversation. It has no effect while Fusion is off.
 
 ### Turn context (optional)
 
@@ -250,7 +255,7 @@ Prefer a direct REST integration. When a service is only reachable through MCP, 
 
 - Throw `new AtlasToolError(code, message, { retryable })` for anything the model should know: a missing record, a refused request, invalid combinations of fields. The model receives `"<Tool> · <Action> failed (<code>): <message>"`, plus "You may retry." when `retryable` is true, and a structured `{ error: { code, message, retryable } }`.
 - Any other exception is reported as `internal_error` with no details (they can hold paths or data), and logged on the server with secrets redacted.
-- Atlas itself reports: `invalid_input` (input does not match the schema), `not_configured`, `confirmation_required`, `timeout` (retryable), `result_too_large`, `unknown_tool` / `unknown_action`.
+- Atlas itself reports: `invalid_input` (input does not match the schema), `not_configured`, `confirmation_required`, `timeout` (retryable), `result_too_large`, `unknown_tool` / `unknown_action`, `wrong_mode`.
 - Write messages for the model: say what went wrong and what to do instead.
 
 ## Permissions
@@ -288,6 +293,7 @@ For a REST tool, test the mapping of responses to results and errors by stubbing
 
 - Memory: `memory/README.md`, `memory/tool.ts`, `memory/store.ts`
 - History: `history/README.md`, `history/tool.ts`
+- Changelog: `changelog/README.md`, `changelog/tool.ts`
 - Web (native): `web/README.md`, `web/tool.ts`
 - Sports (REST API and cards): `sports/README.md`, `sports/tool.ts`
 - Browser (server capability): `browser/README.md`, `browser/tool.ts`

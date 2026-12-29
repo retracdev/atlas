@@ -82,6 +82,8 @@ Atlas's settings are `/settings`, in `apps/web/src/components/atlasSettings`. T3
 
 ## Releasing and deploying Atlas
 
+Write every change the developer would notice into `tools/changelog/CHANGELOG.md`, under `## Next`, in the same commit. The release gives that section its version, and Atlas answers "What's new in Atlas?" from it. Write for an average user who is not a developer: what they can do now, in friendly everyday words, nothing technical. See [tools/changelog/README.md](tools/changelog/README.md).
+
 Versions are `year.month.count` (2026.12.3, then 2026.12.4, then 2027.1.1). The easiest way to put a change on the developer's Atlas is a release: once it is on `main`, ask the developer to run the **Release Atlas** workflow in GitHub Actions, then press the update icon in Atlas. Don't run the workflow or bump the version yourself unless asked. How updates work: [18_atlas.md](docs/internals/18_atlas.md#updates). Deploying over SSH, below, is the other option, for when the update button can't be used.
 
 Atlas runs on the developer's own Linux VM as a systemd user service (`atlas.service`, port 3773, data in `~/.atlas`), built from a checkout at `~/atlas`. "Deploy" means updating that VM, never standing Atlas up in WSL, a container, or a local dev server. Target details and how to get access are in the gitignored `LOCAL-AGENTS.md` at the repository root: read it before any deploy, and never commit hostnames, usernames, or credentials.

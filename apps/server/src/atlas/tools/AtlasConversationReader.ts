@@ -2,8 +2,9 @@ import type {
   AtlasConversationMessage,
   AtlasConversationReader,
   AtlasConversationSearchHit,
+  AtlasConversationTurn,
 } from "@atlas/tools/sdk";
-import { ATLAS_THREAD_ID } from "@t3tools/contracts";
+import { ATLAS_THREAD_ID, type AtlasMode } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -23,6 +24,31 @@ interface MessageRow {
   readonly createdAt: string;
   readonly text: string | null;
 }
+
+interface AnsweredMessageRow extends MessageRow {
+  readonly model: string | null;
+  readonly mode: AtlasMode | null;
+}
+
+interface TurnRow {
+  readonly startedAt: string;
+  readonly completedAt: string | null;
+  readonly provider: string;
+  readonly model: string;
+  readonly effort: string | null;
+  readonly mode: AtlasMode | null;
+  readonly switchedByAtlas: number;
+}
+
+const turnOf = (row: TurnRow): AtlasConversationTurn => ({
+  startedAt: row.startedAt,
+  completedAt: row.completedAt,
+  provider: row.provider,
+  model: row.model,
+  ...(row.effort === null ? {} : { effort: row.effort }),
+  ...(row.mode === null ? {} : { mode: row.mode }),
+  switchedByAtlas: row.switchedByAtlas === 1,
+});
 
 const fold = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[‘’]/g, "'");
@@ -122,18 +148,21 @@ export const makeAtlasConversationReader = Effect.fn("AtlasConversationReader.ma
 
   const select = sql`
     SELECT m.message_id AS id, m.role AS role, m.created_at AS "createdAt",
-           json_extract(m.payload_json, '$.text') AS text
+           json_extract(m.payload_json, '$.text') AS text,
+           json_extract(r.payload_json, '$.modelSelection.model') AS model,
+           json_extract(r.payload_json, '$.atlasMode') AS mode
     FROM orchestration_v2_projection_messages AS m
+    LEFT JOIN orchestration_v2_projection_runs AS r ON r.run_id = m.run_id
   `;
 
   const messages: AtlasConversationReader["messages"] = (input) =>
     run(
       Effect.gen(function* () {
-        let rows: ReadonlyArray<MessageRow>;
+        let rows: ReadonlyArray<AnsweredMessageRow>;
         if (input.kind === "ids") {
           const ids = input.ids.slice(0, 20);
           if (ids.length === 0) return [];
-          rows = yield* sql<MessageRow>`
+          rows = yield* sql<AnsweredMessageRow>`
             ${select}
             WHERE ${visible}
               AND m.message_id IN ${sql.in(ids)}
@@ -147,13 +176,13 @@ export const makeAtlasConversationReader = Effect.fn("AtlasConversationReader.ma
           `;
           const found = anchor[0];
           if (found === undefined) return [];
-          const earlier = yield* sql<MessageRow>`
+          const earlier = yield* sql<AnsweredMessageRow>`
             ${select}
             WHERE ${visible} AND (m.created_at, m.rowid) < (${found.createdAt}, ${found.position})
             ORDER BY m.created_at DESC, m.rowid DESC
             LIMIT ${Math.min(10, input.before)}
           `;
-          const later = yield* sql<MessageRow>`
+          const later = yield* sql<AnsweredMessageRow>`
             ${select}
             WHERE ${visible} AND (m.created_at, m.rowid) >= (${found.createdAt}, ${found.position})
             ORDER BY m.created_at, m.rowid
@@ -169,11 +198,11 @@ export const makeAtlasConversationReader = Effect.fn("AtlasConversationReader.ma
           // With only an end, the stretch leading up to it; otherwise from the start forward.
           rows =
             input.from === undefined
-              ? (yield* sql<MessageRow>`
+              ? (yield* sql<AnsweredMessageRow>`
                   ${select} WHERE ${visible} ${bounds}
                   ORDER BY m.created_at DESC, m.rowid DESC LIMIT ${limit}
                 `).toReversed()
-              : yield* sql<MessageRow>`
+              : yield* sql<AnsweredMessageRow>`
                   ${select} WHERE ${visible} ${bounds}
                   ORDER BY m.created_at, m.rowid LIMIT ${limit}
                 `;
@@ -183,9 +212,67 @@ export const makeAtlasConversationReader = Effect.fn("AtlasConversationReader.ma
           role: roleOf(row.role),
           createdAt: row.createdAt,
           ...truncate(row.text ?? "", input.maxCharsPerMessage),
+          ...(row.role !== "assistant" || row.model === null ? {} : { model: row.model }),
+          ...(row.role !== "assistant" || row.mode === null ? {} : { mode: row.mode }),
         }));
       }).pipe(Effect.withSpan("AtlasConversationReader.messages")),
     );
 
-  return { search, messages } satisfies AtlasConversationReader;
+  // Runs hold what answered each message, so switches of every kind show, also ones from before
+  // Fusion. Atlas switching up opens a run itself; switching down leaves a notice on the run before.
+  const selectTurns = sql`
+    SELECT json_extract(r.payload_json, '$.startedAt') AS "startedAt",
+           r.completed_at AS "completedAt",
+           r.provider AS provider,
+           json_extract(r.payload_json, '$.modelSelection.model') AS model,
+           (
+             SELECT json_extract(option.value, '$.value')
+             FROM json_each(r.payload_json, '$.modelSelection.options') AS option
+             WHERE json_extract(option.value, '$.id') IN ('reasoningEffort', 'effort')
+             LIMIT 1
+           ) AS effort,
+           json_extract(r.payload_json, '$.atlasMode') AS mode,
+           json_extract(r.payload_json, '$.userMessageId') LIKE 'atlas-mode:%' OR EXISTS (
+             SELECT 1
+             FROM orchestration_v2_projection_runs AS before
+             JOIN orchestration_v2_projection_turn_items AS step ON step.run_id = before.run_id
+             WHERE before.thread_id = r.thread_id
+               AND before.ordinal = r.ordinal - 1
+               AND step.type = 'notification'
+               AND json_extract(step.payload_json, '$.sourceRunId') IS NULL
+               AND json_extract(step.payload_json, '$.source.atlasMode')
+                 = json_extract(r.payload_json, '$.atlasMode')
+           ) AS "switchedByAtlas"
+    FROM orchestration_v2_projection_runs AS r
+    WHERE r.thread_id = ${ATLAS_THREAD_ID}
+      AND json_extract(r.payload_json, '$.startedAt') IS NOT NULL
+  `;
+
+  const turns: AtlasConversationReader["turns"] = (input) =>
+    run(
+      Effect.gen(function* () {
+        const rows = yield* sql<TurnRow>`
+          ${selectTurns}
+          ${input.from === undefined ? sql`` : sql`AND r.requested_at >= ${input.from}`}
+          ${input.to === undefined ? sql`` : sql`AND r.requested_at <= ${input.to}`}
+          ORDER BY r.ordinal DESC LIMIT ${input.limit + 1}
+        `;
+        const kept = rows.slice(0, input.limit).toReversed();
+        const earlier =
+          rows.length > input.limit
+            ? rows.slice(input.limit)
+            : input.from === undefined
+              ? []
+              : yield* sql<TurnRow>`
+                  ${selectTurns} AND r.requested_at < ${input.from}
+                  ORDER BY r.ordinal DESC LIMIT 1
+                `;
+        return {
+          previous: earlier[0] === undefined ? undefined : turnOf(earlier[0]),
+          turns: kept.map(turnOf),
+        };
+      }).pipe(Effect.withSpan("AtlasConversationReader.turns")),
+    );
+
+  return { search, messages, turns } satisfies AtlasConversationReader;
 });

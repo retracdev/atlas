@@ -70,6 +70,12 @@ Memories are plain Markdown files in `~/.atlas/atlas/tools/memory/`, one per mem
 
 Atlas can search the whole conversation and read earlier messages in full, so it can find what you discussed weeks ago even though it only sees the last few messages by default.
 
+It also knows which model answered each message, so you can ask for statistics: which model you use most, how long each one worked, or how often [Fusion](#fusion) switched and when.
+
+### Changelog
+
+Ask "What's new in Atlas?" and Atlas tells you what changed in the version you are running, or in earlier ones.
+
 ### Sports
 
 Ask about scores, schedules, standings, team records, or how two teams have done against each other, in football, basketball, baseball, hockey, and soccer. When you ask about one game, Atlas shows its score on a card above the answer. A card shows the game as it was when you asked; ask again for a newer score. Times are always Denver time.
@@ -80,9 +86,23 @@ Sports needs an [API-Sports](https://api-sports.io) key, set as `API_SPORTS_KEY`
 
 Pick a different model or reasoning effort in the composer at any time. The next message runs on it, in the same conversation, with the same recent messages.
 
+## Fusion
+
+Fusion picks the model for you: a fast one while you chat, a more capable one when there is work to do. Turn it on in **Settings → Fusion**. It then appears first in the model picker, and is selected.
+
+There are three modes, each with its own model:
+
+- **Chatting** for conversation, quick questions and lookups.
+- **Moderate Work** for tasks with several steps, documents, and work on websites. Atlas needs at least this mode to use its [Browser](#browser).
+- **Advanced Work** for code, in-depth research and long problems.
+
+With **Auto**, Atlas decides. When a message needs a more capable mode, it switches right away and that mode answers you. When you are only chatting again, it goes back for your next message, and it also starts over in Chatting after 30 minutes without messages. Each switch shows in the conversation. To stay in one mode, choose it next to Fusion in the model picker; Atlas then can't leave it, and tells you when a request needs another.
+
+In **Settings → Fusion** you can choose the model for each mode, and set **Mode switching** to **Manual** to have Atlas ask before it moves to a more capable mode. If a mode's model isn't available, Fusion uses the model of the closest mode. To use one model without modes, pick it in the model picker as usual.
+
 ## Appearance
 
-**Settings → Appearance** sets light, dark or automatic, and Atlas's color. The color changes the logo, the buttons and your messages. Each browser keeps its own choice.
+**Settings → Appearance** sets light, dark or automatic, and Atlas's color. The color changes the logo, the buttons and your messages. Your choice applies on every device you use Atlas from.
 
 ## Settings
 

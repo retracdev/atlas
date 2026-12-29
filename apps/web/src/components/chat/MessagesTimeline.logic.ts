@@ -66,6 +66,7 @@ import {
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import {
   type AtlasCard,
+  type AtlasMode,
   type AtlasSource,
   idleCompactionOf,
   isCompactionCommandMessage,
@@ -111,6 +112,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "home-widget" ||
     entry.kind === "atlas-tool" ||
     entry.kind === "atlas-card" ||
+    entry.kind === "fusion-switch" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message"
   ) {
@@ -779,6 +781,12 @@ type MessagesTimelineRowContent =
       calls: ReadonlyArray<AtlasToolRowCall>;
     }
   | {
+      kind: "fusion-switch";
+      id: string;
+      createdAt: string;
+      mode: AtlasMode;
+    }
+  | {
       kind: "atlas-card";
       id: string;
       createdAt: string;
@@ -800,13 +808,16 @@ function answerSources(lists: ReadonlyArray<ReadonlyArray<AtlasSource>> | undefi
   return lists === undefined ? {} : { sources: mergeWebSources(...lists) };
 }
 
-/** Each run's stored sources: the agent's list sits on the user message, linked pages on a reply. */
+/**
+ * Each run's stored sources: the agent's list sits on the user message, or the switch that began
+ * the run, and linked pages on a reply.
+ */
 function collectSourcesByRunId(
   entries: ReadonlyArray<TimelineEntry>,
 ): ReadonlyMap<RunId, ReadonlyArray<ReadonlyArray<AtlasSource>>> {
   const byRun = new Map<RunId, Array<ReadonlyArray<AtlasSource>>>();
   for (const entry of entries) {
-    if (entry.kind !== "message") continue;
+    if (entry.kind !== "message" && entry.kind !== "fusion-switch") continue;
     const item = entry.projectedItem?.item;
     if (item?.sources === undefined || item.runId === null) continue;
     byRun.set(item.runId, [...(byRun.get(item.runId) ?? []), item.sources]);
@@ -1000,6 +1011,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "html-render" ||
       entry.kind === "home-widget" ||
       entry.kind === "atlas-card" ||
+      entry.kind === "fusion-switch" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -1113,7 +1125,8 @@ function timelineEntryIsSteer(entry: TimelineEntry): boolean {
 export function timelineEntryStartsResponse(entry: TimelineEntry): boolean {
   return (
     (entry.kind === "message" && entry.message.role === "user" && !timelineEntryIsSteer(entry)) ||
-    (entry.kind === "work" && entry.entry.itemType === "notification")
+    (entry.kind === "work" && entry.entry.itemType === "notification") ||
+    (entry.kind === "fusion-switch" && entry.startsResponse)
   );
 }
 
@@ -2811,6 +2824,17 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "fusion-switch") {
+      nextRows.push({
+        kind: "fusion-switch",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        mode: timelineEntry.mode,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "atlas-card") {
       nextRows.push({
         kind: "atlas-card",
@@ -3528,6 +3552,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.calls.length === bt.calls.length &&
         a.calls.every((call, index) => shallow(call, bt.calls[index]))
       );
+    }
+
+    case "fusion-switch": {
+      const bf = b as typeof a;
+      return a.createdAt === bf.createdAt && a.mode === bf.mode;
     }
 
     case "atlas-card": {

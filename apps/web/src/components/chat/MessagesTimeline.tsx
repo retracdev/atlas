@@ -160,6 +160,7 @@ import {
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { AtlasToolActivityTimelineRow } from "./AtlasToolActivity";
+import { FusionSwitchTimelineRow } from "../atlasFusion/FusionSwitchTimelineRow";
 import { AtlasCardTimelineRow } from "./cards/AtlasCard";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import {
@@ -2182,6 +2183,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "home-widget" ||
                   row.kind === "atlas-tool" ||
                   row.kind === "atlas-card" ||
+                  row.kind === "fusion-switch" ||
                   row.kind === "mcp-app" ||
                   row.kind === "viewed-images"
                 ? "pb-2"
@@ -2236,6 +2238,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "home-widget" ? <HomeWidgetTimelineRow /> : null}
       {row.kind === "atlas-tool" ? <AtlasToolActivityTimelineRow row={row} /> : null}
+      {row.kind === "fusion-switch" ? <FusionSwitchTimelineRow row={row} /> : null}
       {row.kind === "atlas-card" ? <AtlasCardTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}

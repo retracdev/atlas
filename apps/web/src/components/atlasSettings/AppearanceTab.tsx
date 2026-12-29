@@ -1,10 +1,12 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { ATLAS_COLORS } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, PaletteIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
-import { ATLAS_COLORS, setAtlasColor, useAtlasColor } from "../../atlasColor";
+import { useSetAtlasAppearance } from "../../atlasAppearance";
+import { useAtlasColor } from "../../atlasColor";
 import { useTheme } from "../../hooks/useTheme";
 import { SettingsTabHeader } from "./SettingsTabHeader";
 
@@ -30,19 +32,22 @@ const OPTION_CLASS =
 export function AppearanceTab() {
   const gt = useGT();
   const m = useMessages();
-  const { appearanceMode, setAppearanceMode } = useTheme();
+  const { appearanceMode } = useTheme();
+  const setAppearance = useSetAtlasAppearance();
   const color = useAtlasColor();
   return (
     <div className="flex w-full max-w-lg flex-col gap-4">
       <SettingsTabHeader
         icon={PaletteIcon}
         title={<T>Appearance</T>}
-        description={<T>Choose how Atlas looks: light or dark, and in which color.</T>}
+        description={
+          <T>Choose how Atlas looks on all your devices: light or dark, and in which color.</T>
+        }
       />
       <RadioGroup
         aria-label={gt`Appearance`}
         value={appearanceMode}
-        onValueChange={setAppearanceMode}
+        onValueChange={(mode) => setAppearance({ mode })}
         className="atlas-card grid grid-cols-3 gap-3 p-4"
       >
         {MODES.map(({ value, label }) => (
@@ -59,7 +64,7 @@ export function AppearanceTab() {
         <RadioGroup
           aria-label={gt`Atlas color`}
           value={color}
-          onValueChange={setAtlasColor}
+          onValueChange={(value) => setAppearance({ color: value })}
           className="mt-3 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-7"
         >
           {ATLAS_COLORS.map((value) => (

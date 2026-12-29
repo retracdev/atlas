@@ -20,6 +20,8 @@ import {
 } from "../Icons";
 
 import { cn } from "~/lib/utils";
+import fusionLogoUrl from "../../assets/fusion-logo.webp";
+import { FUSION_DRIVER } from "../atlasFusion/fusion";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
 import {
@@ -211,6 +213,12 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
             <OpenAI className="size-2" />
           </span>
         </span>
+      ) : props.driverKind === FUSION_DRIVER ? (
+        <img
+          src={fusionLogoUrl}
+          alt=""
+          className={cn("size-5 shrink-0 rounded-md [corner-shape:squircle]", iconClassName)}
+        />
       ) : packageIcon ? (
         <ProviderPackageIcon
           icon={packageIcon}

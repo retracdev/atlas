@@ -727,8 +727,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly shouldFinalizeRun?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
   readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
   readonly loadRunInterruptReason?: () => Effect.Effect<string | undefined, never>;
-  /** The user's message with the reaction Atlas's emoji-only answer becomes, if it was one. */
-  readonly loadEmojiAnswerReaction?: () => Effect.Effect<OrchestrationV2TurnItem | null, never>;
+  /** Items a completed run ends with, such as the reaction Atlas's emoji-only answer becomes. */
+  readonly loadClosingItems?: () => Effect.Effect<ReadonlyArray<OrchestrationV2TurnItem>, never>;
   readonly hasWorkspaceMoved?: () => Effect.Effect<boolean, never>;
   /** Restores inline context handoffs if the provider drops this turn's prompt before persisting it. */
   readonly loadDroppedInlineHandoffs?: () => Effect.Effect<
@@ -850,7 +850,7 @@ export const layer: Layer.Layer<
         readonly shouldFinalizeRun?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
         readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
         readonly loadRunInterruptReason?: () => Effect.Effect<string | undefined, never>;
-        readonly loadEmojiAnswerReaction?: RunExecutionServiceV2StartRootRunInput["loadEmojiAnswerReaction"];
+        readonly loadClosingItems?: RunExecutionServiceV2StartRootRunInput["loadClosingItems"];
         readonly openRunOwnedSubagents?: OpenRunOwnedSubagentProjection;
         readonly openRunOwnedSubagentsTerminal?: ProviderTerminalEvent;
         // Root turn snapshot written with the run when T3 ends the run itself.
@@ -987,10 +987,10 @@ export const layer: Layer.Layer<
           status: finalProviderThreadStatus(input.terminal.threadDisposition),
           updatedAt: completedAt,
         };
-        const emojiReaction =
-          input.terminal.status === "completed" && input.loadEmojiAnswerReaction !== undefined
-            ? yield* input.loadEmojiAnswerReaction()
-            : null;
+        const closingItems =
+          input.terminal.status === "completed" && input.loadClosingItems !== undefined
+            ? yield* input.loadClosingItems()
+            : [];
         const restoredHandoffEvents = yield* buildRestoredHandoffEvents();
         const runEventId = yield* allocateEventId();
         const nodeEventId = yield* allocateEventId();
@@ -1068,20 +1068,20 @@ export const layer: Layer.Layer<
                   },
                 ]
               : []),
-            ...(emojiReaction === null
-              ? []
-              : [
-                  {
-                    id: yield* allocateEventId(),
-                    type: "turn-item.updated" as const,
-                    threadId: input.run.threadId,
-                    runId: input.run.id,
-                    ...(emojiReaction.nodeId === null ? {} : { nodeId: emojiReaction.nodeId }),
-                    providerInstanceId: input.run.providerInstanceId,
-                    occurredAt: completedAt,
-                    payload: emojiReaction,
-                  },
-                ]),
+            ...(yield* Effect.forEach(closingItems, (item) =>
+              allocateEventId().pipe(
+                Effect.map((id) => ({
+                  id,
+                  type: "turn-item.updated" as const,
+                  threadId: input.run.threadId,
+                  runId: input.run.id,
+                  ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+                  providerInstanceId: input.run.providerInstanceId,
+                  occurredAt: completedAt,
+                  payload: item,
+                })),
+              ),
+            )),
             // Codex reports a hook that stops the turn as completed; keep its reason visible.
             ...(input.terminal.status === "completed" && input.terminal.reason !== undefined
               ? [
@@ -1507,9 +1507,9 @@ export const layer: Layer.Layer<
                 ...(input.loadRunInterruptReason === undefined
                   ? {}
                   : { loadRunInterruptReason: input.loadRunInterruptReason }),
-                ...(input.loadEmojiAnswerReaction === undefined
+                ...(input.loadClosingItems === undefined
                   ? {}
-                  : { loadEmojiAnswerReaction: input.loadEmojiAnswerReaction }),
+                  : { loadClosingItems: input.loadClosingItems }),
                 openRunOwnedSubagents: openSubagents,
                 openRunOwnedSubagentsTerminal: terminal,
                 ...(abandonedProviderTurn === undefined ? {} : { abandonedProviderTurn }),

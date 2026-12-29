@@ -77,6 +77,8 @@ import {
 } from "../../providerInstances";
 import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
+import { FUSION_DRIVER } from "../atlasFusion/fusion";
+import { FusionPickerCard } from "../atlasFusion/FusionPickerCard";
 
 type ModelPickerItem = {
   slug: string;
@@ -281,11 +283,14 @@ function ModelPickerList({
   itemKeys,
   extraData,
   renderItem,
+  fitsOneRow = false,
 }: {
   listRef: RefObject<LegendListRef | null>;
   itemKeys: ReadonlyArray<string>;
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
+  /** Leaves the room below its only model to what follows. */
+  fitsOneRow?: boolean;
 }) {
   const gt = useGT();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
@@ -302,7 +307,7 @@ function ModelPickerList({
     <div
       className={cn(
         "relative min-h-0 overflow-hidden pr-px",
-        itemKeys.length > 0 ? "flex-1" : "h-0",
+        fitsOneRow ? "h-11 shrink-0" : itemKeys.length > 0 ? "flex-1" : "h-0",
       )}
     >
       <ComboboxListVirtualized aria-label={gt`Models`}>
@@ -445,6 +450,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     () => {
       if (
         props.lockedProvider !== null ||
+        activeEntry?.driverKind === FUSION_DRIVER ||
         activeInstanceHasSelectableUnavailableModel ||
         activeInstanceNeedsSetup
       ) {
@@ -472,7 +478,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const { scanning: workspaceModelsScanning } = useProviderWorkspaceSnapshotRefresh({
     environmentId: props.environmentId,
     gitCwd: props.workspaceCwd ?? null,
-    instanceId: selectedInstanceId === "favorites" ? undefined : selectedInstanceId,
+    instanceId:
+      selectedInstanceId === "favorites" ||
+      instanceEntries.some(
+        (entry) => entry.instanceId === selectedInstanceId && entry.driverKind === FUSION_DRIVER,
+      )
+        ? undefined
+        : selectedInstanceId,
   });
   const favoritesSet = new Set(favorites.map((fav) => providerModelKey(fav.provider, fav.model)));
   const [expandedLegacyInstances, setExpandedLegacyInstances] = useState(
@@ -815,6 +827,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
   const selectedEntry =
     selectedInstanceId === "favorites" ? undefined : entryByInstanceId.get(selectedInstanceId);
+  const showFusionCard = !isSearching && selectedEntry?.driverKind === FUSION_DRIVER;
   const providerSetupEntries =
     !isSearching && canOpenProviderSetup
       ? instanceEntries.filter(
@@ -1159,6 +1172,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}
+              fitsOneRow={showFusionCard}
               extraData={modelListExtraData}
               renderItem={({ item: modelKey, index }) => {
                 if (legacySection?.key === modelKey) {
@@ -1273,7 +1287,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onRequestClose={onRequestClose}
               onOpenProviderSetup={onOpenProviderSetup}
             />
-            {props.listFooter}
+            {showFusionCard ? <FusionPickerCard onLeave={onRequestClose} /> : props.listFooter}
           </div>
         </Combobox>
       </div>

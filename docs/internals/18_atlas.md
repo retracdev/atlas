@@ -33,6 +33,25 @@ Exceptions keep in-flight work whole: steering or restarting a running turn, and
 turn cut short (server restart, usage limit, manual continue) resume that turn's session instead of
 starting fresh. Those sessions already received the Atlas context on their first prompt.
 
+## Fusion
+
+Fusion gives each kind of work (Chatting, Moderate Work, Advanced Work) its own model. It is a server
+setting, not a provider: the web app draws it as one in the picker, but the orchestrator chooses the
+model for every Atlas message and records the mode on the run, so a client's stored model selection
+never decides a Fusion turn.
+
+- A mode limits tools in three places, because any one of them can be missed: the turn's
+  `<atlas_mode>` text, the MCP tool list, and the call itself (`wrong_mode`). Only Atlas Tools can be
+  held back this way. A provider's own shell and file tools stay available in every mode, so for
+  those the text is guidance.
+- Going up cannot change the model of a running turn. The switch queues a run in the new mode that
+  receives the same request, and the turn that asked for it ends without a reply. Work about a user's
+  message (sources, reactions) therefore has to follow `sourceRunId` back to the run that holds it.
+- Going down only affects the next message, since the answer is already being written.
+- Models reliably ask to go up but often skip the call when all they have to say is "you're
+  welcome". A completed turn that used no tools and gave a short reply steps down on the server.
+- Fusion's text comes right before the user's message. Further up in the prompt, models ignored it.
+
 ## Messages while Atlas works
 
 There is no steer-or-queue choice in Atlas. A user message sent during a turn joins that turn through

@@ -167,6 +167,10 @@ interface ToolResult {
     readonly text: string;
     readonly truncated: boolean;
   }>;
+  readonly turns: number;
+  readonly switchCountBy: Readonly<Record<string, number>>;
+  readonly perModel: ReadonlyArray<Readonly<Record<string, string | number>>>;
+  readonly switches: ReadonlyArray<{ readonly from: unknown }>;
 }
 
 // Results are JSON shaped by each action's output schema; tests read the fields they assert on.
@@ -347,7 +351,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
       const first = yield* loadTools({ dataDir });
       assert.deepStrictEqual(
         first.catalog.map((tool) => tool.id),
-        ["browser", "history", "memory", "sports", "web"],
+        ["browser", "changelog", "history", "memory", "sports", "web"],
       );
       const memory = (tools: typeof first, actionId: string, input: unknown) =>
         callTool(tools, "memory")(actionId, input);
@@ -472,6 +476,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AtlasTools", (it
         (yield* failureOf(history("retrieve", { ids: ["a1"], aroundId: "a1" }))).code,
         "invalid_input",
       );
+
+      const answer = (
+        ordinal: number,
+        at: string,
+        minutes: number,
+        run: { model: string; atlasMode?: string; userMessageId?: string },
+      ) => {
+        const completedAt = `${at.slice(0, 14)}${String(minutes).padStart(2, "0")}:00.000Z`;
+        const payload = JSON.stringify({
+          modelSelection: { model: run.model, options: [{ id: "effort", value: "high" }] },
+          atlasMode: run.atlasMode,
+          userMessageId: run.userMessageId ?? `m${ordinal}`,
+          startedAt: at,
+        });
+        return sql`INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
+          VALUES (${`r${ordinal}`}, ${ATLAS_THREAD_ID}, ${ordinal}, 'codex', 'completed', ${at}, ${completedAt}, ${payload})`;
+      };
+      yield* answer(1, "2026-03-01T10:00:00.000Z", 5, { model: "opus" });
+      yield* answer(2, "2026-03-01T11:00:00.000Z", 1, { model: "luna", atlasMode: "chatting" });
+      yield* answer(3, "2026-03-01T11:01:00.000Z", 11, {
+        model: "sol",
+        atlasMode: "moderate",
+        userMessageId: "atlas-mode:switch",
+      });
+      yield* answer(4, "2026-03-01T13:00:00.000Z", 1, { model: "luna", atlasMode: "chatting" });
+      const models = yield* history("models", { from: "2026-03-01T11:00:00Z" });
+      assert.deepStrictEqual(
+        [models.turns, models.switchCountBy, models.perModel],
+        [
+          3,
+          { atlas: 1, user: 1, idle: 1 },
+          [
+            { name: "luna", turns: 2, workingMinutes: 2 },
+            { name: "sol", turns: 1, workingMinutes: 10 },
+          ],
+        ],
+      );
+      assert.deepStrictEqual(models.switches[0]?.from, { model: "opus", effort: "high" });
+
       const counts = yield* sql<{ count: number }>`
         SELECT COUNT(*) AS count FROM orchestration_v2_projection_messages`;
       assert.strictEqual(counts[0]?.count, 5);

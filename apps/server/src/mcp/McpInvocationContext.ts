@@ -10,6 +10,8 @@ import {
   type OrchestrationV2LinkedSender,
   type RuntimeMode,
   type ThreadId,
+  type AtlasMode,
+  atlasModeCovers,
   isAtlasThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -183,6 +185,8 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** The Fusion mode of the Atlas turn that calls; `/mcp` reads it per request. */
+  readonly atlasMode?: AtlasMode | undefined;
   /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
@@ -243,6 +247,24 @@ export const hiddenFromAtlas = (): boolean => {
   return (
     scope === undefined || (scope.thread !== undefined && !isAtlasThreadId(scope.thread.threadId))
   );
+};
+
+/** `hiddenFromOutsideClients`, and hidden from Atlas in a Fusion mode lighter than `needed`. */
+export const hiddenBelowAtlasMode = (needed: AtlasMode) => (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return (
+    scope === undefined ||
+    (scope.thread !== undefined &&
+      (scope.atlasMode === undefined || atlasModeCovers(scope.atlasMode, needed)))
+  );
+};
+
+/** For the tool that switches Fusion's mode: hidden while Fusion does not run the turn. */
+export const hiddenWithoutAtlasMode = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || scope.atlasMode !== undefined;
 };
 
 /** `hiddenFromOutsideClients`, and hidden from a thread whose provider cannot hold for background work. */

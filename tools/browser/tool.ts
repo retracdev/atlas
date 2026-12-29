@@ -92,6 +92,7 @@ export default defineAtlasTool(({ Schema }) => {
     description:
       "A real browser you operate and the user can watch or take over: open sites, click, type, fill in forms, and use accounts the user signed in to.",
     icon: "icon.png",
+    mode: "moderate",
     capabilities: ["browser"],
     timeoutMs: TIMEOUT_MS,
     turnContext: async (_input, context) => context.browser?.beginTurn(),

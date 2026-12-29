@@ -418,6 +418,7 @@ export function applyServerSettingsPatch(
   const patch = translateLegacyProjectOverridePatch(current, rawPatch);
   const selectionPatch = patch.textGenerationModelSelection;
   const {
+    atlasFusion: atlasFusionPatch,
     migrateModelPreferences,
     setModelFavorites,
     setModelsHidden,
@@ -551,6 +552,8 @@ export function applyServerSettingsPatch(
   const disabled = next.disabledAgentMcpServers;
   const nextWithReplacementsBase = {
     ...next,
+    // A picked model replaces the saved one whole: deepMerge would keep the old model's options.
+    atlasFusion: { ...current.atlasFusion, ...atlasFusionPatch },
     disabledAgentMcpServers:
       !setAgentMcpServerOff ||
       disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off

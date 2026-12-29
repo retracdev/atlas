@@ -3,8 +3,14 @@ import { redirect, type ParsedLocation, type SearchMiddleware } from "@tanstack/
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 import { movedSettingsPath } from "./settingsSearch";
 
-export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
-  const scope = validateSettingsScopeSearch(raw);
+export function validateSettingsRouteSearch(
+  raw: Record<string, unknown>,
+): SettingsScopeSearch & { readonly tab?: string } {
+  const scope = {
+    ...validateSettingsScopeSearch(raw),
+    // Atlas's own settings open on this tab.
+    ...(typeof raw.tab === "string" ? { tab: raw.tab } : {}),
+  };
   if (
     typeof raw.environmentId === "string" &&
     raw.environmentId.trim().length > 0 &&

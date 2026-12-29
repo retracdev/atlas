@@ -1,7 +1,65 @@
-import { AtlasToolError, defineAction, defineAtlasTool, type AtlasToolContext } from "../sdk.ts";
+import {
+  type AtlasConversationTurn,
+  AtlasToolError,
+  type AtlasToolMode,
+  defineAction,
+  defineAtlasTool,
+  type AtlasToolContext,
+} from "../sdk.ts";
 
 const MAX_CHARS_PER_MESSAGE = 4_000;
 const MAX_TOTAL_CHARS = 24_000;
+// Years of conversation; the newest are counted when there are more.
+const MAX_TURNS = 20_000;
+const MINUTE_MS = 60_000;
+// After this long, Fusion's Auto returns to Chatting by itself (`ATLAS_MODE_IDLE_MS`).
+const FUSION_IDLE_MS = 30 * MINUTE_MS;
+
+const modeNames: Readonly<Record<AtlasToolMode, string>> = {
+  chatting: "Chatting",
+  moderate: "Moderate Work",
+  advanced: "Advanced Work",
+};
+
+const modelOf = (turn: AtlasConversationTurn) => ({
+  model: turn.model,
+  ...(turn.effort === undefined ? {} : { effort: turn.effort }),
+  ...(turn.mode === undefined ? {} : { fusionMode: modeNames[turn.mode] }),
+});
+
+const sameModel = (left: AtlasConversationTurn, right: AtlasConversationTurn) =>
+  left.model === right.model && left.effort === right.effort && left.mode === right.mode;
+
+/** Who changed the model between two turns. */
+const switchedBy = (from: AtlasConversationTurn, to: AtlasConversationTurn) => {
+  if (to.switchedByAtlas) return "atlas" as const;
+  const idleMs = Date.parse(to.startedAt) - Date.parse(from.completedAt ?? from.startedAt);
+  return from.mode !== undefined && to.mode === "chatting" && idleMs > FUSION_IDLE_MS
+    ? ("idle" as const)
+    : ("user" as const);
+};
+
+const tally = (
+  turns: ReadonlyArray<AtlasConversationTurn>,
+  keyOf: (turn: AtlasConversationTurn) => string,
+) => {
+  const counts = new Map<string, { turns: number; workingMs: number }>();
+  for (const turn of turns) {
+    const count = counts.get(keyOf(turn)) ?? { turns: 0, workingMs: 0 };
+    count.turns += 1;
+    if (turn.completedAt !== null) {
+      count.workingMs += Math.max(0, Date.parse(turn.completedAt) - Date.parse(turn.startedAt));
+    }
+    counts.set(keyOf(turn), count);
+  }
+  return [...counts]
+    .map(([name, count]) => ({
+      name,
+      turns: count.turns,
+      workingMinutes: Math.round((count.workingMs / MINUTE_MS) * 10) / 10,
+    }))
+    .toSorted((left, right) => right.turns - left.turns);
+};
 
 export default defineAtlasTool(({ Schema }) => {
   const Role = Schema.Literals(["user", "assistant"]);
@@ -16,7 +74,18 @@ export default defineAtlasTool(({ Schema }) => {
     createdAt: Schema.String,
     text: Schema.String,
     truncated: Schema.Boolean,
+    model: Schema.optionalKey(Schema.String),
+    mode: Schema.optionalKey(Schema.String),
   });
+
+  const ModelChoice = Schema.Struct({
+    model: Schema.String,
+    effort: Schema.optionalKey(Schema.String),
+    fusionMode: Schema.optionalKey(Schema.String),
+  });
+  const Tally = Schema.Array(
+    Schema.Struct({ name: Schema.String, turns: Schema.Number, workingMinutes: Schema.Number }),
+  );
 
   const conversationOf = (context: AtlasToolContext) => {
     if (context.conversation === undefined) {
@@ -50,7 +119,7 @@ export default defineAtlasTool(({ Schema }) => {
     id: "history",
     displayName: "History",
     description:
-      "Read-only access to earlier messages of the Atlas conversation, beyond the few recent messages in your context: what was actually said, by the user and by you.",
+      "Read-only access to earlier messages of the Atlas conversation, beyond the few recent messages in your context: what was actually said, by the user and by you, and which models answered.",
     icon: "icon.png",
     capabilities: ["conversation:read"],
     actions: {
@@ -169,6 +238,83 @@ export default defineAtlasTool(({ Schema }) => {
             );
           }
           return withinBudget(messages);
+        },
+      }),
+
+      models: defineAction({
+        displayName: "Models",
+        description:
+          "Which models answered in the conversation: turns and working time per model and per Fusion mode, and every switch between models or modes with its time and who made it (`atlas`, the `user`, or `idle` when Fusion went back to Chatting after a break). Use it for statistics about models, Fusion or how much the user talks to you. Covers the whole conversation unless you give `from`/`to`.",
+        access: "read",
+        input: Schema.Struct({
+          from: Schema.optionalKey(Timestamp),
+          to: Schema.optionalKey(Timestamp),
+          switches: Schema.optionalKey(
+            Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })).annotate({
+              description: "List at most this many of the newest switches (default 25).",
+            }),
+          ),
+        }),
+        output: Schema.Struct({
+          turns: Schema.Number,
+          firstTurnAt: Schema.NullOr(Schema.String),
+          lastTurnAt: Schema.NullOr(Schema.String),
+          perModel: Tally,
+          perFusionMode: Tally,
+          switchCount: Schema.Number,
+          switchCountBy: Schema.Struct({
+            atlas: Schema.Number,
+            user: Schema.Number,
+            idle: Schema.Number,
+          }),
+          switches: Schema.Array(
+            Schema.Struct({
+              at: Schema.String,
+              by: Schema.String,
+              from: ModelChoice,
+              to: ModelChoice,
+            }),
+          ),
+        }),
+        run: async (input, context) => {
+          const { previous, turns } = await conversationOf(context).turns({
+            from: normalizeTime(input.from),
+            to: normalizeTime(input.to),
+            limit: MAX_TURNS,
+          });
+          const switches = turns.flatMap((turn, index) => {
+            const before = index === 0 ? previous : turns[index - 1];
+            return before === undefined || sameModel(before, turn)
+              ? []
+              : [
+                  {
+                    at: turn.startedAt,
+                    by: switchedBy(before, turn),
+                    from: modelOf(before),
+                    to: modelOf(turn),
+                  },
+                ];
+          });
+          const countBy = (by: "atlas" | "user" | "idle") =>
+            switches.filter((change) => change.by === by).length;
+          const listed = input.switches ?? 25;
+          return {
+            turns: turns.length,
+            firstTurnAt: turns[0]?.startedAt ?? null,
+            lastTurnAt: turns.at(-1)?.startedAt ?? null,
+            perModel: tally(turns, (turn) => turn.model),
+            perFusionMode: tally(
+              turns.filter((turn) => turn.mode !== undefined),
+              (turn) => modeNames[turn.mode ?? "chatting"],
+            ),
+            switchCount: switches.length,
+            switchCountBy: {
+              atlas: countBy("atlas"),
+              user: countBy("user"),
+              idle: countBy("idle"),
+            },
+            switches: listed === 0 ? [] : switches.slice(-listed),
+          };
         },
       }),
     },

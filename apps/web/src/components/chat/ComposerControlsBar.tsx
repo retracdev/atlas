@@ -20,7 +20,9 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
+import { isAtlasThreadId } from "@t3tools/contracts";
 import { cn } from "~/lib/utils";
+import { FUSION_INSTANCE_ID, useFusionPicker } from "../atlasFusion/fusion";
 import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -152,7 +154,11 @@ export function ComposerControlsBar(props: {
   const m = useMessages();
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
-  const traitsInput = resolveComposerTraitsInput({
+  const fusion = useFusionPicker(
+    environmentId,
+    routeKind === "server" && isAtlasThreadId(routeThreadRef.threadId),
+  );
+  const modelTraitsInput = resolveComposerTraitsInput({
     provider: selectedProvider,
     instanceId: selectedInstanceId,
     ...(routeKind === "server"
@@ -166,7 +172,15 @@ export function ComposerControlsBar(props: {
     promptUltrathink,
     onPromptEdit,
   });
-  const effort = describeComposerEffort(traitsInput, props.effortDisplay, controlSize, m);
+  const activeFusion = fusion?.active ? fusion : null;
+  const traitsInput = activeFusion?.traits ?? modelTraitsInput;
+  const effort = describeComposerEffort(
+    traitsInput,
+    // Its modes are kinds of work, not amounts of effort that bars could show.
+    activeFusion ? "label" : props.effortDisplay,
+    controlSize,
+    m,
+  );
   const restingBlockDefs = showModeBlock
     ? [
         {
@@ -199,22 +213,35 @@ export function ComposerControlsBar(props: {
       multipleModelSelections={multipleModelSelections}
       onMultipleModelSelectionsChange={onMultipleModelSelectionsChange}
       selectedModelSelection={selectedModelSelection}
-      onProviderModelSelect={onProviderModelSelect}
+      onProviderModelSelect={(instanceId, model, options) => {
+        fusion?.select(instanceId === FUSION_INSTANCE_ID);
+        if (instanceId !== FUSION_INSTANCE_ID) onProviderModelSelect(instanceId, model, options);
+      }}
       activeInstanceId={
-        providerCatalogPending
-          ? (activeThreadModelSelection?.instanceId ?? selectedInstanceId)
-          : selectedInstanceId
+        activeFusion
+          ? FUSION_INSTANCE_ID
+          : providerCatalogPending
+            ? (activeThreadModelSelection?.instanceId ?? selectedInstanceId)
+            : selectedInstanceId
       }
       model={
-        providerCatalogPending
-          ? (activeThreadModelSelection?.model ?? selectedModelForPickerWithCustomFallback)
-          : selectedModelForPickerWithCustomFallback
+        activeFusion
+          ? activeFusion.model
+          : providerCatalogPending
+            ? (activeThreadModelSelection?.model ?? selectedModelForPickerWithCustomFallback)
+            : selectedModelForPickerWithCustomFallback
       }
       lockedProvider={lockedProvider}
       lockedContinuationGroupKey={lockedContinuationGroupKey}
-      instanceEntries={providerInstanceEntries}
+      instanceEntries={
+        fusion ? [fusion.entry, ...providerInstanceEntries] : providerInstanceEntries
+      }
       keybindings={keybindings}
-      modelOptionsByInstance={modelOptionsByInstance}
+      modelOptionsByInstance={
+        fusion
+          ? new Map([[FUSION_INSTANCE_ID, fusion.options], ...modelOptionsByInstance])
+          : modelOptionsByInstance
+      }
       size={controlSize}
       triggerClassName={cn(
         "group/model-trigger",

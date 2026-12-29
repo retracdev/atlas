@@ -4,10 +4,11 @@ Searches and reads the Atlas conversation beyond the recent messages each turn i
 
 ## Actions
 
-| Action   | Access | What it does                                                                                                     |
-| -------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
-| Search   | read   | Messages containing every word of a query, newest first: id, time, role and an excerpt. Filter by role and time. |
-| Retrieve | read   | Messages in full, oldest first: by ids from a search, around one message, or from a stretch of time.             |
+| Action   | Access | What it does                                                                                                                                          |
+| -------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search   | read   | Messages containing every word of a query, newest first: id, time, role and an excerpt. Filter by role and time.                                      |
+| Retrieve | read   | Messages in full, oldest first: by ids from a search, around one message, or from a stretch of time. Atlas's messages name the model that wrote them. |
+| Models   | read   | Turns and working time per model and per Fusion mode, and every switch: when, from what to what, and whether Atlas, the user or a break caused it.    |
 
 ## How it works
 

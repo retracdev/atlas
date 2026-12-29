@@ -1,10 +1,15 @@
 import {
+  ATLAS_MODE_NAMES,
+  ATLAS_MODE_TOOL_NAME,
+  ATLAS_MODES,
   ATLAS_REACT_TOOL_NAME,
   ATLAS_SOURCES_MAX,
   ATLAS_SOURCES_TOOL_NAME,
   ATLAS_STATUS_ICONS,
   ATLAS_STATUS_MAX_CHARS,
   ATLAS_STATUS_TOOL_NAME,
+  AtlasMode,
+  atlasModeCovers,
   AtlasReactionEmoji,
   AtlasSource,
   AtlasStatus,
@@ -21,6 +26,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as AtlasTools from "../atlas/tools/AtlasTools.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 
@@ -57,6 +63,8 @@ const decodeSourcesInput = Schema.decodeUnknownOption(
 
 const decodeStatusInput = Schema.decodeUnknownOption(AtlasStatus);
 
+const decodeModeInput = Schema.decodeUnknownOption(Schema.Struct({ mode: AtlasMode }));
+
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 const jsonText = (value: unknown) => encodeJson(value ?? {}).pipe(Effect.orElseSucceed(() => "{}"));
@@ -76,6 +84,7 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
 
   const threads = yield* ThreadManagement.ThreadManagementService;
   const random = yield* SecureRandom.SecureRandom;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
   yield* server.addTool({
     tool: new McpSchema.Tool({
       name: ATLAS_REACT_TOOL_NAME,
@@ -266,8 +275,101 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
     }),
   });
 
+  yield* server.addTool({
+    tool: new McpSchema.Tool({
+      name: ATLAS_MODE_TOOL_NAME,
+      title: "Mode",
+      description:
+        "Move the conversation to another Fusion mode when the user's request belongs there. A more capable mode takes the request over: call this first, write nothing, and end your turn. A lighter mode starts with the user's next message: call this, then answer as usual.",
+      inputSchema: {
+        type: "object",
+        properties: { mode: { type: "string", enum: [...ATLAS_MODES] } },
+        required: ["mode"],
+        additionalProperties: false,
+      },
+      annotations: { title: "Mode", readOnlyHint: false, destructiveHint: false },
+      _meta: { "anthropic/alwaysLoad": true },
+    }),
+    annotations: Context.make(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutAtlasMode),
+    handle: Effect.fnUntraced(function* (payload) {
+      const scope = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+      );
+      const threadId = scope?.thread?.threadId;
+      const from = scope?.atlasMode;
+      if (threadId === undefined || from === undefined) {
+        return textResult("Fusion is not running this turn.", undefined, true);
+      }
+      const input = decodeModeInput(payload);
+      if (Option.isNone(input)) {
+        return textResult(`Pass \`mode\`: ${ATLAS_MODES.join(", ")}.`, undefined, true);
+      }
+      const { mode } = input.value;
+      const name = ATLAS_MODE_NAMES[mode];
+      if (mode === from) return textResult(`You are already in ${name}. Carry on.`);
+      const { atlasFusion } = yield* serverSettings.getSettings.pipe(Effect.orDie);
+      if (atlasFusion.level !== "auto") {
+        return textResult(
+          `The user chose ${ATLAS_MODE_NAMES[from]}, so you cannot leave it. Tell them to pick ${name} under Fusion in the model picker if the request needs it.`,
+          undefined,
+          true,
+        );
+      }
+      const goesUp = !atlasModeCovers(from, mode);
+      if (goesUp && atlasFusion.switching === "manual") {
+        const answer = yield* McpClientInput.askApproval({
+          key: ATLAS_MODE_TOOL_NAME,
+          state: `${ATLAS_MODE_TOOL_NAME}:${mode}`,
+          message: `Switch to ${name} for this?`,
+        });
+        if (answer === "asked") {
+          return textResult("Waiting for the user's approval.", undefined, true);
+        }
+        if (answer !== "accepted") {
+          return textResult(
+            answer === "unavailable"
+              ? `You cannot ask for the switch here. Tell the user this needs ${name}, which they can pick under Fusion in the model picker.`
+              : `The user did not approve ${name}. Do not ask again. Help as far as this mode can, and say what it cannot do.`,
+            undefined,
+            true,
+          );
+        }
+      }
+      return yield* threads
+        .dispatch({
+          type: "atlas.mode.switch",
+          commandId: CommandId.make(yield* random.uuidV4()),
+          threadId,
+          mode,
+        })
+        .pipe(
+          Effect.as(
+            textResult(
+              goesUp
+                ? `${name} takes this over as soon as you stop. End your turn now, without writing anything.`
+                : `${name} starts with the user's next message. Answer this one now.`,
+            ),
+          ),
+          Effect.catch((error) =>
+            Effect.succeed(
+              textResult(
+                `Could not switch: ${userFacingDispatchErrorMessage(error) ?? "try again later"}`,
+                undefined,
+                true,
+              ),
+            ),
+          ),
+        );
+    }),
+  });
+
   for (const tool of atlasTools.tools) {
     if (!tool.available) continue;
+    const needed = tool.definition.mode ?? "chatting";
+    const toolAnnotations = Context.make(
+      McpSchema.EnabledWhen,
+      McpInvocationContext.hiddenBelowAtlasMode(needed),
+    );
     for (const action of tool.actions) {
       const label = `${tool.definition.displayName} · ${action.definition.displayName}`;
       const access = action.definition.access;
@@ -287,13 +389,21 @@ export const registerAtlasTools = Effect.fn("AtlasToolsMcp.register")(function* 
           // Claude defers MCP tools behind its own search; Atlas's tools must always be at hand.
           _meta: { "anthropic/alwaysLoad": true },
         }),
-        annotations,
+        annotations: toolAnnotations,
         handle: Effect.fnUntraced(function* (payload) {
           const scope = Option.getOrUndefined(
             yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
           );
           if (scope?.thread === undefined) {
             return textResult("Atlas Tools are only available to Atlas itself.", undefined, true);
+          }
+          if (scope.atlasMode !== undefined && !atlasModeCovers(scope.atlasMode, needed)) {
+            const message = `${tool.definition.displayName} needs ${ATLAS_MODE_NAMES[needed]}${needed === "advanced" ? "" : " or higher"}, and this is ${ATLAS_MODE_NAMES[scope.atlasMode]}.`;
+            return textResult(
+              `${message} Switch with ${ATLAS_MODE_TOOL_NAME}, or tell the user if you cannot.`,
+              { error: { code: "wrong_mode", message, retryable: false } },
+              true,
+            );
           }
           let confirmed = false;
           if (action.definition.requiresConfirmation === true) {

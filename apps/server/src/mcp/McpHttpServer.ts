@@ -24,6 +24,7 @@ import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "eff
 import {
   AuthSessionId,
   DeviceToolError,
+  isAtlasThreadId,
   managedCapabilityDenial,
   OrchestratorMcpFailure,
   PreviewAutomationError,
@@ -374,6 +375,17 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       ),
     );
   };
+  const atlasModeOf = (threadId: ThreadId) =>
+    !isAtlasThreadId(threadId) || Option.isNone(projections)
+      ? Effect.undefined
+      : projections.value
+          .getThreadRecords(threadId, ["runs"], {
+            runStatuses: ["preparing", "starting", "running", "waiting"],
+          })
+          .pipe(
+            Effect.map(({ runs }) => runs.at(-1)?.atlasMode),
+            Effect.orElseSucceed(() => undefined),
+          );
   const lookupScope = yield* Effect.scope;
   // Every request reads it, and a remote added mid-thread shows the tools within a minute.
   const forgeOfThread = yield* Cache.make({
@@ -478,6 +490,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
+    const atlasMode =
+      limited.thread === undefined ? undefined : yield* atlasModeOf(limited.thread.threadId);
     return {
       ...limited,
       questionCursor:
@@ -491,6 +505,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
+      ...(atlasMode === undefined ? {} : { atlasMode }),
     };
   });
   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.

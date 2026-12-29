@@ -369,6 +369,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
           ["atlas_message_react", { "anthropic/alwaysLoad": true }],
           ["atlas_message_sources", { "anthropic/alwaysLoad": true }],
           ["atlas_message_status", { "anthropic/alwaysLoad": true }],
+          ["atlas_message_mode", { "anthropic/alwaysLoad": true }],
         ]);
       }),
   );

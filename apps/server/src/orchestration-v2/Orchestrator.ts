@@ -20,6 +20,12 @@ import {
   usageLimitRecoveryResetAt,
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
+  ATLAS_MODE_NAMES,
+  ATLAS_MODES,
+  type AtlasMode,
+  atlasFusionModel,
+  atlasModeCovers,
+  isAtlasFusionActive,
   isAtlasThreadId,
   isListedThreadLineage,
   sameThreadGroup,
@@ -279,6 +285,12 @@ import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  ATLAS_MODE_IDLE_MS,
+  atlasModeOfItem,
+  atlasModeRequestText,
+  isAtlasModeOpener,
+} from "../atlas/atlasModes.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 
 const isMessageQuestionAnswer = Schema.is(
@@ -828,6 +840,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "turn-item.react":
     case "user-message.react":
     case "user-message.add-sources":
+    case "atlas.mode.switch":
     case "notification.delivery.accept":
     case "prepared-run.release":
     case "prepared-run.progress":
@@ -8407,11 +8420,88 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
-  const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
+  /**
+   * The Fusion mode an Atlas run gets, and the model when Fusion decides it. Null when Fusion is
+   * off or the sender named a model for this message.
+   */
+  const resolveAtlasFusion = Effect.fn("Orchestrator.resolveAtlasFusion")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+    projection: Pick<OrchestrationV2ThreadProjection, "thread" | "runs">,
+  ): Effect.fn.Return<
+    { readonly mode: AtlasMode | undefined; readonly modelSelection?: ModelSelection } | null,
+    OrchestratorV2Error
+  > {
+    if (!isAtlasThreadId(command.threadId) || command.idleCompaction !== undefined) return null;
+    const { runs } = projection;
+    // A continuation keeps the session it continues, which already knows its mode.
+    const continuedRunId =
+      command.restartContinuationOfRunId ??
+      command.usageLimitContinuationOfRunId ??
+      command.manualContinuationOfRunId ??
+      command.steerFollowUpOfRunId;
+    if (continuedRunId !== undefined) {
+      return { mode: runs.find((run) => run.id === continuedRunId)?.atlasMode };
+    }
+    const { atlasFusion } = yield* serverSettings.getSettings.pipe(Effect.orDie);
+    if (!isAtlasFusionActive(atlasFusion)) return null;
+    const source = command.notification?.source;
+    const requested = source?.kind === "system" ? source.atlasMode : undefined;
+    const scheduled = command.scheduledTaskId !== undefined;
+    if (scheduled && command.modelSelection !== undefined) return null;
+    const latest = runs
+      .filter((run) => run.atlasMode !== undefined)
+      .reduce<OrchestrationV2Run | undefined>(
+        (newest, run) => (newest === undefined || run.ordinal > newest.ordinal ? run : newest),
+        undefined,
+      );
+    // Background results belong to the work under way, in the model it runs on.
+    if (requested === undefined && command.createdBy !== "user" && !scheduled) {
+      return { mode: latest?.atlasMode };
+    }
+    let mode = requested ?? (atlasFusion.level === "auto" ? undefined : atlasFusion.level);
+    if (mode === undefined) {
+      const working = runs.findLast((run) => isActiveRun(run) && run.atlasMode !== undefined);
+      if (working !== undefined) {
+        return { mode: working.atlasMode, modelSelection: working.modelSelection };
+      }
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const lastActive = latest?.completedAt ?? latest?.requestedAt;
+      if (
+        latest === undefined ||
+        lastActive === undefined ||
+        now - DateTime.toEpochMillis(lastActive) > ATLAS_MODE_IDLE_MS
+      ) {
+        mode = "chatting";
+      } else {
+        const steps = yield* projectionStore
+          .getTurnItemTail(command.threadId, {
+            runIds: [latest.id],
+            types: ["notification"],
+            limit: 10,
+          })
+          .pipe(mapDispatchError(command));
+        mode = steps.map(atlasModeOfItem).find((step) => step !== undefined) ?? latest.atlasMode;
+      }
+    }
+    const chosen = mode ?? "chatting";
+    const instances = yield* providerAdapters.list();
+    const distance = (candidate: AtlasMode) =>
+      Math.abs(ATLAS_MODES.indexOf(candidate) - ATLAS_MODES.indexOf(chosen));
+    // A model whose provider was removed must not cost the user their message.
+    const modelSelection =
+      ATLAS_MODES.toSorted((left, right) => distance(left) - distance(right))
+        .map((candidate) => atlasFusionModel(atlasFusion, candidate))
+        .find((candidate) => instances.includes(candidate.instanceId)) ??
+      projection.thread.modelSelection;
+    return { mode: chosen, modelSelection };
+  });
+
+  const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
+    received: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
+    let command = received;
     yield* ensureWithinTurnInputLimit(command, command.text);
     const keepRunIds = [
       command.manualContinuationOfRunId,
@@ -8436,6 +8526,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
+    const fusion = yield* resolveAtlasFusion(command, projection);
+    if (fusion?.modelSelection !== undefined) {
+      command = { ...command, modelSelection: fusion.modelSelection };
+    }
     const launchNotice = isLaunchCompletion(command);
     let stoppedFollowUp = false;
     if (command.steerFollowUpOfRunId !== undefined) {
@@ -9637,6 +9731,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : { usageLimitContinuationOfRunId: command.usageLimitContinuationOfRunId }),
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...(freshContext ? { freshContext: true } : {}),
+        ...(fusion?.mode === undefined ? {} : { atlasMode: fusion.mode }),
         ...output,
       };
       const attempt: OrchestrationV2RunAttempt = {
@@ -10102,6 +10197,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...wakeWorkStartedAt(projection, command),
         ...(freshContext ? { freshContext: true } : {}),
+        ...(fusion?.mode === undefined ? {} : { atlasMode: fusion.mode }),
         ...output,
       };
       const attempt: OrchestrationV2RunAttempt = {
@@ -14493,7 +14589,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     return transition.type === "apply_on_next_turn";
   });
 
-  /** The run now answering and the user messages it has read, newest first. */
+  /**
+   * The run now answering and the user messages it has read, newest first. A run Fusion switched
+   * to answers the messages of the run that asked for the switch.
+   */
   const activeRunUserMessages = Effect.fn("Orchestrator.activeRunUserMessages")(function* (
     command: OrchestrationV2ServerCommand,
     threadId: ThreadId,
@@ -14503,11 +14602,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .pipe(mapDispatchError(command));
     const run = runs.findLast(isActiveRun);
     if (run === undefined) return null;
+    const runIds = [run.id];
+    let opener: OrchestrationV2TurnItem | undefined;
+    if (run.atlasMode !== undefined) {
+      for (let current: RunId | undefined = run.id; current !== undefined;) {
+        const notices: ReadonlyArray<OrchestrationV2TurnItem> = yield* projectionStore
+          .getTurnItemTail(threadId, { runIds: [current], types: ["notification"], limit: 10 })
+          .pipe(mapDispatchError(command));
+        const from: OrchestrationV2TurnItem | undefined = notices.find(
+          (item) => item.type === "notification" && isAtlasModeOpener(item),
+        );
+        opener ??= from;
+        current = from?.type === "notification" ? from.sourceRunId : undefined;
+        if (current === undefined || runIds.includes(current)) break;
+        runIds.push(current);
+      }
+    }
     const recent = yield* projectionStore
-      .getTurnItemTail(threadId, { runIds: [run.id], types: ["user_message"], limit: 20 })
+      .getTurnItemTail(threadId, { runIds, types: ["user_message"], limit: 20 })
       .pipe(mapDispatchError(command));
     return {
       run,
+      /** What began this run, when Fusion did: clients read an answer's sources from its own run. */
+      opener,
       // A message the agent has not read yet is still pending.
       messages: recent.filter(
         (item) => item.type === "user_message" && item.status === "completed",
@@ -14530,7 +14647,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause,
       });
     const active = yield* activeRunUserMessages(command, command.threadId);
-    const item = active?.messages[0];
+    const item =
+      active?.messages.find((message) => message.runId === active.run.id) ?? active?.opener;
     if (active === null || item === undefined) return yield* reject("No answer is being written.");
     const listed = mergeWebSources(command.sources);
     if (listed.length === 0) return yield* reject("None of those are web page addresses.");
@@ -14555,6 +14673,91 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         sources: withWebSearchDetails(mergeWebSources(item.sources, listed), searches),
       },
     });
+  });
+
+  /** Moves Atlas's running turn to another Fusion mode; see `atlas.mode.switch`. */
+  const dispatchAtlasModeSwitch = Effect.fn("Orchestrator.dispatchAtlasModeSwitch")(function* (
+    command: Extract<OrchestrationV2InternalCommand, { readonly type: "atlas.mode.switch" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+  ) {
+    const reject = (cause: string) =>
+      new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    const active = yield* activeRunUserMessages(command, command.threadId);
+    const from = active?.run.atlasMode;
+    if (active === null || from === undefined) return yield* reject("Fusion is not running.");
+    if (command.mode === from) return yield* reject("This is already the current mode.");
+    const { run } = active;
+    const notification = {
+      source: { kind: "system" as const, atlasMode: command.mode },
+      sourceRunId: run.id,
+      outcome: "updated" as const,
+      summary: `Switching to ${ATLAS_MODE_NAMES[command.mode]}`,
+    };
+    if (atlasModeCovers(from, command.mode)) {
+      const now = yield* DateTime.now;
+      const { sourceRunId: _sourceRunId, ...step } = notification;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        runId: run.id,
+        occurredAt: now,
+        payload: {
+          ...step,
+          type: "notification",
+          id: idAllocator.derive.runSignalTurnItem({
+            runId: run.id,
+            signal: `atlas-mode:${command.commandId}`,
+          }),
+          threadId: command.threadId,
+          runId: run.id,
+          nodeId: run.rootNodeId,
+          providerThreadId: run.providerThreadId,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: yield* projectionStore
+            .getNextTurnItemOrdinal(command.threadId)
+            .pipe(mapDispatchError(command)),
+          status: "completed",
+          title: step.summary,
+          startedAt: now,
+          completedAt: now,
+          updatedAt: now,
+        },
+      });
+      return;
+    }
+    const { runs: queued } = yield* projectionStore
+      .getThreadRecords(command.threadId, ["runs"], { runStatuses: ["queued"] })
+      .pipe(mapDispatchError(command));
+    if (queued.some((candidate) => candidate.atlasMode === command.mode)) {
+      return yield* reject("The switch is already under way. End your turn now.");
+    }
+    const messages = active.messages.filter((item) => item.type === "user_message").toReversed();
+    yield* dispatchMessage(
+      {
+        type: "message.dispatch",
+        commandId: command.commandId,
+        threadId: command.threadId,
+        messageId: MessageId.make(`atlas-mode:${command.commandId}`),
+        createdBy: "agent",
+        creationSource: "server",
+        notification,
+        text: atlasModeRequestText(command.mode, messages),
+        attachments: messages.flatMap((item) => item.attachments),
+        dispatchMode: { type: "queue_after_active" },
+      },
+      events,
+      effects,
+    );
   });
 
   const dispatchReaction = Effect.fn("Orchestrator.dispatchReaction")(function* (
@@ -19427,6 +19630,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "user-message.add-sources":
         yield* dispatchSources(command, events);
+        break;
+      case "atlas.mode.switch":
+        yield* dispatchAtlasModeSwitch(command, events, effects);
         break;
       case "secret_request.record":
         yield* dispatchSecretRequestRecord(command, events);

@@ -37,14 +37,31 @@ export const ATLAS_NATIVE_TOOL_ACTIONS = {
   web: ["search", "open"],
 } as const satisfies Readonly<Record<string, ReadonlyArray<string>>>;
 
+/** Fusion's modes, from the lightest to the most capable. Each runs its own model. */
+export const ATLAS_MODES = ["chatting", "moderate", "advanced"] as const;
+export const AtlasMode = Schema.Literals(ATLAS_MODES);
+export type AtlasMode = typeof AtlasMode.Type;
+
+/** English names, for text a model reads. Clients translate their own. */
+export const ATLAS_MODE_NAMES: Readonly<Record<AtlasMode, string>> = {
+  chatting: "Chatting",
+  moderate: "Moderate Work",
+  advanced: "Advanced Work",
+};
+
+/** Whether `mode` offers what needs at least `needed`. */
+export const atlasModeCovers = (mode: AtlasMode, needed: AtlasMode): boolean =>
+  ATLAS_MODES.indexOf(mode) >= ATLAS_MODES.indexOf(needed);
+
 /**
- * The agent's reaction, sources and status tools. Shaped like Atlas Tool names so every provider's
+ * The agent's reaction, sources, status and mode tools. Shaped like Atlas Tool names so every provider's
  * prefix parses the same way, but they are part of the conversation: clients show the reaction, the
- * Sources section and the status under Atlas's name, never a tool row.
+ * Sources section, the status under Atlas's name and Fusion's switches, never a tool row.
  */
 export const ATLAS_REACT_TOOL_NAME = "atlas_message_react";
 export const ATLAS_SOURCES_TOOL_NAME = "atlas_message_sources";
 export const ATLAS_STATUS_TOOL_NAME = "atlas_message_status";
+export const ATLAS_MODE_TOOL_NAME = "atlas_message_mode";
 
 export const isAtlasMessageToolCall = (call: { readonly toolId: string }): boolean =>
   call.toolId === "message";
@@ -147,6 +164,8 @@ export const AtlasToolSummary = Schema.Struct({
   iconPath: Schema.String,
   /** False when required configuration is missing; its actions are then not offered. */
   available: Schema.Boolean,
+  /** The lightest Fusion mode that offers it. */
+  mode: Schema.optionalKey(AtlasMode),
   actions: Schema.Array(AtlasToolActionSummary),
 });
 export type AtlasToolSummary = typeof AtlasToolSummary.Type;

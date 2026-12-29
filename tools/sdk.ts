@@ -67,6 +67,26 @@ export interface AtlasConversationMessage {
   readonly text: string;
   /** True when `text` was cut to the requested length. */
   readonly truncated: boolean;
+  /** The model that wrote it, on the assistant's messages. */
+  readonly model?: string;
+  /** The Fusion mode it was written in, when Fusion chose the model. */
+  readonly mode?: AtlasToolMode;
+}
+
+/** One turn of the conversation: which model answered, and how it came to. */
+export interface AtlasConversationTurn {
+  /** ISO 8601. */
+  readonly startedAt: string;
+  /** Null while it is running. */
+  readonly completedAt: string | null;
+  readonly provider: string;
+  readonly model: string;
+  /** The model's reasoning level, when it has one. */
+  readonly effort?: string;
+  /** Absent when the user had picked the model. */
+  readonly mode?: AtlasToolMode;
+  /** True when Atlas itself moved the conversation to this mode. */
+  readonly switchedByAtlas: boolean;
 }
 
 export interface AtlasConversationSearchHit {
@@ -104,6 +124,18 @@ export interface AtlasConversationReader {
         }
     ) & { readonly maxCharsPerMessage: number },
   ) => Promise<ReadonlyArray<AtlasConversationMessage>>;
+  /**
+   * Turns that ran in a stretch of time, oldest first, and the one before it, so a switch at its
+   * start can be told. The newest `limit` are kept when there are more.
+   */
+  readonly turns: (input: {
+    readonly from?: string | undefined;
+    readonly to?: string | undefined;
+    readonly limit: number;
+  }) => Promise<{
+    readonly previous: AtlasConversationTurn | undefined;
+    readonly turns: ReadonlyArray<AtlasConversationTurn>;
+  }>;
 }
 
 export type AtlasBrowserStepKind =
@@ -204,6 +236,8 @@ export interface AtlasToolContext {
   readonly browser: AtlasBrowserAccess | undefined;
   /** Identifies this call in logs and in `sourceMessageIds`-style references. */
   readonly executionId: string;
+  /** The version of Atlas that is running, such as `2026.12.5`. */
+  readonly atlasVersion: string;
   readonly now: () => Date;
   /**
    * Shows the user a card above Atlas's answer once the action succeeds; the last call wins. See
@@ -251,6 +285,8 @@ export interface AtlasToolAction<
   readonly run: (input: Input["Type"], context: AtlasToolContext) => Promise<Output["Type"]>;
 }
 
+export type AtlasToolMode = "chatting" | "moderate" | "advanced";
+
 export interface AtlasToolDefinition {
   /** Must equal the tool's directory name: lowercase letters and digits, starting with a letter. */
   readonly id: string;
@@ -261,6 +297,11 @@ export interface AtlasToolDefinition {
   /** An image in the tool's directory (PNG, SVG or WebP, at most 1 MB), shown in a squircle. */
   readonly icon: string;
   readonly capabilities?: ReadonlyArray<AtlasHostCapability>;
+  /**
+   * The lightest Fusion mode that offers the tool; `chatting`, so every mode, without it. Lighter
+   * modes neither list it nor run it. It has no effect while the user picks the model themselves.
+   */
+  readonly mode?: AtlasToolMode;
   readonly config?: Readonly<Record<string, AtlasToolConfigField>>;
   /** Default time limit for each action, in milliseconds. Atlas uses 30 seconds without it. */
   readonly timeoutMs?: number;

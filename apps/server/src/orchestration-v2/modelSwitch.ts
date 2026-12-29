@@ -49,6 +49,8 @@ export function modelSwitchSince(
     if (!anchorsModelSwitch(run, shown)) continue;
     if (previous === undefined || runRanAfter(run, previous)) previous = run;
   }
+  // Fusion shows its own switches, by mode.
+  if (previous?.atlasMode !== undefined) return {};
   const from = previous?.modelSelection ?? baseline;
   return from === undefined || modelSelectionsEqual(from, to) ? {} : { modelSwitch: { from, to } };
 }

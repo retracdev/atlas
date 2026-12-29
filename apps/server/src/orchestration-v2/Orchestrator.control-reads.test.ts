@@ -71,6 +71,7 @@ const makeTestLayer = (
   wrapProjectionStore?: (
     store: ProjectionStore.ProjectionStoreV2Shape,
   ) => ProjectionStore.ProjectionStoreV2Shape,
+  settings?: ProviderReplayHarness.ProviderReplayLayerOptions["settings"],
 ) =>
   Layer.mergeAll(
     layerDatabase,
@@ -83,6 +84,7 @@ const makeTestLayer = (
         databaseLayer: layerDatabase,
         runEffectWorker: false,
         ...(wrapProjectionStore ? { wrapProjectionStore } : {}),
+        ...(settings ? { settings } : {}),
       },
     ),
   );
@@ -3841,4 +3843,96 @@ it.effect("Atlas takes messages into its running turn, holds reactions, and refu
     );
     assert.isTrue(Exit.isFailure(fork));
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("Fusion runs each Atlas message in its mode, up at once and down from the next one", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ATLAS_THREAD_ID;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("fusion:create"),
+      threadId,
+      projectId: ProjectId.make("project:fusion"),
+      title: "Atlas",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const send = (name: string) =>
+      orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`fusion:${name}`),
+        threadId,
+        messageId: MessageId.make(`message:fusion:${name}`),
+        text: name,
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        deliveryIntent: "auto",
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+      });
+    const switchTo = (name: string, mode: "chatting" | "moderate" | "advanced") =>
+      orchestrator.dispatch({
+        type: "atlas.mode.switch",
+        commandId: CommandId.make(`fusion:switch-${name}`),
+        threadId,
+        mode,
+      });
+    const finish = Effect.fnUntraced(function* (run: OrchestrationV2Run) {
+      const now = yield* DateTime.now;
+      yield* projections.apply({
+        id: EventId.make(`fusion:finish:${run.id}`),
+        type: "run.updated",
+        threadId,
+        runId: run.id,
+        occurredAt: now,
+        payload: { ...run, status: "completed", startedAt: now, completedAt: now },
+      });
+    });
+    const modes = projections
+      .getThreadProjection(threadId)
+      .pipe(Effect.map(({ runs }) => runs.map((run) => [run.atlasMode, run.modelSelection.model])));
+    const run = (index: number) =>
+      projections.getThreadProjection(threadId).pipe(Effect.map(({ runs }) => runs[index]!));
+
+    yield* send("Hi");
+    assert.deepEqual(yield* modes, [["chatting", "gpt-6-luna"]]);
+
+    yield* switchTo("up", "moderate");
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(switchTo("again", "moderate"))));
+    assert.deepEqual(yield* modes, [
+      ["chatting", "gpt-6-luna"],
+      ["moderate", "gpt-6.2-sol"],
+    ]);
+    const { messages } = yield* projections.getThreadProjection(threadId);
+    assert.include(messages.at(-1)?.text, "Hi", "the new model gets the request");
+    assert.isTrue((yield* run(1)).freshContext);
+
+    // No worker runs here, so the turns end and start by hand.
+    yield* finish(yield* run(0));
+    const working = yield* run(1);
+    yield* projections.apply({
+      id: EventId.make("fusion:start"),
+      type: "run.updated",
+      threadId,
+      runId: working.id,
+      occurredAt: yield* DateTime.now,
+      payload: { ...working, status: "running", startedAt: yield* DateTime.now },
+    });
+    yield* switchTo("down", "chatting");
+    assert.lengthOf(yield* modes, 2, "a lighter mode waits for the next message");
+    yield* finish(yield* run(1));
+    yield* send("Thanks");
+    assert.deepEqual((yield* modes)[2], ["chatting", "gpt-6-luna"]);
+
+    yield* switchTo("missing-provider", "advanced");
+    assert.deepEqual((yield* modes)[3], ["advanced", "gpt-6.2-sol"], "Claude is not set up here");
+  }).pipe(Effect.provide(makeTestLayer(undefined, { atlasFusion: { enabled: true } }))),
 );

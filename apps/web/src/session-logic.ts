@@ -16,6 +16,7 @@ import {
   type ToolActivitySource,
   type ThreadId,
   type AtlasCard,
+  type AtlasMode,
   isAtlasMessageToolCall,
   type TurnItemId,
   type OrchestrationV2RunStatus,
@@ -178,6 +179,17 @@ export type TimelineEntry = (
       readonly status: AtlasToolActivityStatus;
       readonly input: unknown;
       readonly output: unknown;
+    }
+  | {
+      readonly id: string;
+      /** Fusion moved the conversation to another mode. */
+      readonly kind: "fusion-switch";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly mode: AtlasMode;
+      /** The switch opened its own run, which answers in place of the one that asked for it. */
+      readonly startsResponse: boolean;
+      readonly projectedItem: OrchestrationV2ProjectedTurnItem;
     }
   | {
       readonly id: string;
@@ -751,9 +763,18 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         : [],
     ),
   );
+  // A turn that hands its request to another Fusion mode ends without a reply.
+  const modeSwitchRunIds = new Set<RunId | null>();
   for (const row of input.visibleTurnItems) {
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
+    if (
+      item.type === "assistant_message" &&
+      !item.streaming &&
+      item.text.trim() === "" &&
+      modeSwitchRunIds.has(item.runId)
+    )
+      continue;
     if (item.type === "checkpoint") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
     if (
@@ -770,6 +791,24 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const createdAt = projectedItemCreatedAt(row);
     const attempt = resolveAttempt(item);
     const attemptMetadata = attempt === undefined ? {} : { attempt };
+    if (
+      item.type === "notification" &&
+      item.source.kind === "system" &&
+      item.source.atlasMode !== undefined
+    ) {
+      entries.push({
+        id: item.id,
+        kind: "fusion-switch",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        mode: item.source.atlasMode,
+        startsResponse: item.sourceRunId !== undefined,
+        projectedItem: row,
+        ...attemptMetadata,
+      });
+      continue;
+    }
     if (item.type === "notification") {
       entries.push({
         id: item.id,
@@ -865,7 +904,10 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
           ? resolveAtlasToolCall(item.toolName)
           : resolveNativeAtlasToolCall(item);
     // The reaction shows on the user's message, and the sources under the answer.
-    if (atlasToolCall !== null && isAtlasMessageToolCall(atlasToolCall)) continue;
+    if (atlasToolCall !== null && isAtlasMessageToolCall(atlasToolCall)) {
+      if (atlasToolCall.actionId === "mode") modeSwitchRunIds.add(item.runId);
+      continue;
+    }
     if (atlasToolCall !== null) {
       const { input: callInput, output } = atlasToolCallDetails(item);
       entries.push({

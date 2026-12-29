@@ -12,6 +12,9 @@ import type {
 } from "@atlas/tools/sdk";
 import {
   ATLAS_CARD_OUTPUT_KEY,
+  ATLAS_MODES,
+  type AtlasMode,
+  atlasModeCovers,
   ATLAS_NATIVE_TOOL_ACTIONS,
   ATLAS_TOOL_ACTION_ID_PATTERN,
   ATLAS_TOOL_ICON_ROUTE_PREFIX,
@@ -40,6 +43,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import { advertisedJsonSchema } from "../../mcp/advertisedJsonSchema.ts";
 import * as AtlasConfig from "../AtlasConfig.ts";
+import packageJson from "../../../package.json" with { type: "json" };
 import { makeAtlasConversationReader } from "./AtlasConversationReader.ts";
 import { makeAtlasToolStorage } from "./AtlasToolStorage.ts";
 
@@ -162,7 +166,7 @@ export class AtlasTools extends Context.Service<
     /** Validated, time-limited, interruptible; the result is JSON with secrets redacted. */
     readonly execute: (execution: AtlasToolExecution) => Effect.Effect<unknown, AtlasToolFailure>;
     /** Notes tools offer for a new turn, joined and capped. Empty when none have anything. */
-    readonly turnContext: (userMessage: string) => Effect.Effect<string>;
+    readonly turnContext: (userMessage: string, mode?: AtlasMode) => Effect.Effect<string>;
     readonly events: Stream.Stream<AtlasToolExecutionEvent>;
     /**
      * Gives tools that declare `browser` their browser, until the scope closes. Handed over late:
@@ -268,6 +272,12 @@ const validate = (
       return { problem: `action ${actionId} needs input and output schemas from the kit` };
     }
     if (typeof action.run !== "function") return { problem: `action ${actionId} has no run` };
+  }
+  if (
+    definition.mode !== undefined &&
+    !ATLAS_MODES.some((candidate) => candidate === definition.mode)
+  ) {
+    return { problem: `mode must be one of ${ATLAS_MODES.join(", ")}` };
   }
   if (definition.config !== undefined) {
     if (!isRecord(definition.config)) return { problem: "config must be an object" };
@@ -502,6 +512,7 @@ export const make = Effect.gen(function* () {
       ? browser?.({ signal, attachImage })
       : undefined,
     executionId,
+    atlasVersion: packageJson.version,
     // oxlint-disable-next-line effecttsgo/global-date -- tools are plain Promise code and take a Date.
     now: () => new Date(clock.currentTimeMillisUnsafe()),
     showCard,
@@ -712,11 +723,18 @@ export const make = Effect.gen(function* () {
       : undefined;
   });
 
-  const turnContext = Effect.fn("AtlasTools.turnContext")(function* (userMessage: string) {
+  const turnContext = Effect.fn("AtlasTools.turnContext")(function* (
+    userMessage: string,
+    mode?: AtlasMode,
+  ) {
     const budget = (yield* atlasConfig.settings).toolContextMaxChars;
     if (budget <= 0) return "";
     const notes = yield* Effect.forEach(
-      loaded.filter((tool) => tool.available),
+      loaded.filter(
+        (tool) =>
+          tool.available &&
+          (mode === undefined || atlasModeCovers(mode, tool.definition.mode ?? "chatting")),
+      ),
       (tool) => noteFrom(tool, userMessage),
       { concurrency: "unbounded" },
     );
@@ -735,6 +753,7 @@ export const make = Effect.gen(function* () {
       ...presented(tool),
       kind: "direct" as const,
       available: tool.available,
+      ...(tool.definition.mode === undefined ? {} : { mode: tool.definition.mode }),
       actions: tool.actions.map((action) => ({
         id: action.id,
         displayName: action.definition.displayName,
